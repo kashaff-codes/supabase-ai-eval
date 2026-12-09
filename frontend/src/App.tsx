@@ -22,6 +22,10 @@ function toPercent(n: number | null) {
   return n === null ? null : Math.round(n * 100);
 }
 
+function formatPercent(n: number | null) {
+  return n === null ? "—" : `${n}%`;
+}
+
 type TrendPoint = {
   run: string;
   label: string;
@@ -48,8 +52,8 @@ function TrendTooltip({
         {p.run} · {new Date(p.startedAt).toLocaleDateString()}
       </div>
       <div className="mt-1 whitespace-normal">{p.label}</div>
-      <div className="mt-1 text-signal-green">pass rate {p.passRate}%</div>
-      <div className="text-signal-blue">accuracy {p.accuracy}%</div>
+      <div className="mt-1 text-signal-green">pass rate {formatPercent(p.passRate)}</div>
+      <div className="text-signal-blue">accuracy {formatPercent(p.accuracy)}</div>
       <div className="text-ink2">
         {p.scored} quer{p.scored === 1 ? "y" : "ies"} scored
       </div>
@@ -110,7 +114,8 @@ function PulseStrip({ summaries }: { summaries: Summary[] }) {
 }
 
 function PassDot({ passed }: { passed: boolean | null }) {
-  const color = passed ? "bg-signal-green" : "bg-signal-coral";
+  const color =
+    passed === null ? "bg-ink2" : passed ? "bg-signal-green" : "bg-signal-coral";
   return <span className={`inline-block h-2 w-2 rounded-full ${color}`} />;
 }
 
@@ -151,21 +156,27 @@ export default function App() {
     );
   }
 
-  // The stat panels describe the most recent run that scored anything; a run
-  // where every query errored has no pass rate to show.
-  const latest =
-    [...summaries].reverse().find((s) => s.scored > 0) ??
-    summaries[summaries.length - 1];
+  // A run counts as a result only once it has finished and scored something.
+  const isResult = (s: Summary) => s.finished && s.scored > 0;
+  const newest = summaries[summaries.length - 1];
+  // The stat panels, table and footer describe the most recent result. When a
+  // newer run exists that isn't one (still running, interrupted, or every query
+  // errored), the labels say so instead of calling an older run "latest".
+  const latest = [...summaries].reverse().find(isResult) ?? newest;
+  const latestIsNewest = latest === newest;
+  const latestLabel = latestIsNewest
+    ? "latest run"
+    : `latest scored run · #${latest.runNumber}`;
   const target = latest.run.target;
-  // Only runs against the same target as the latest one, and only runs that
-  // scored at least one query. Runs that errored before writing any results
-  // (e.g. before API credits were added) would otherwise plot as 0%.
-  const trend = summaries.filter(
-    (s) => s.scored > 0 && s.run.target === target
-  );
-  const unscoredCount = summaries.filter(
-    (s) => s.scored === 0 && s.run.target === target
+  // Only results for the same target as the latest one. Runs that errored
+  // before writing any results (e.g. before API credits were added) would
+  // otherwise plot as 0%, and unfinished runs as whatever they wrote so far.
+  const sameTarget = summaries.filter((s) => s.run.target === target);
+  const trend = sameTarget.filter(isResult);
+  const unscoredCount = sameTarget.filter(
+    (s) => s.finished && s.scored === 0
   ).length;
+  const unfinishedCount = sameTarget.filter((s) => !s.finished).length;
   const otherTargets = [
     ...new Set(
       summaries
@@ -199,12 +210,17 @@ export default function App() {
           </div>
           <div className="text-right font-mono text-xs text-ink2">
             <div>{summaries.length} run{summaries.length === 1 ? "" : "s"} logged</div>
-            <div>latest: {new Date(latest.run.started_at).toLocaleString()}</div>
+            <div>latest: {new Date(newest.run.started_at).toLocaleString()}</div>
+            {!latestIsNewest && (
+              <div>
+                #{newest.runNumber} {newest.finished ? "scored no queries" : "has not finished"}
+              </div>
+            )}
           </div>
         </header>
 
         <section className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <StatPanel label="pass rate (latest run)" value={pct(latest.passRate)} accent="green" />
+          <StatPanel label={`pass rate (${latestLabel})`} value={pct(latest.passRate)} accent="green" />
           <StatPanel
             label="avg retrieval relevance"
             value={latest.avgRetrieval?.toFixed(2) ?? "—"}
@@ -250,10 +266,12 @@ export default function App() {
             <span><span className="text-signal-green">━</span> pass rate (of scored queries)</span>
             <span><span className="text-signal-blue">━</span> avg answer accuracy</span>
           </div>
-          {(unscoredCount > 0 || otherTargets.length > 0) && (
+          {(unscoredCount > 0 || unfinishedCount > 0 || otherTargets.length > 0) && (
             <div className="mt-2 font-mono text-[11px] text-ink2">
               {unscoredCount > 0 &&
                 `${unscoredCount} run${unscoredCount === 1 ? "" : "s"} with no scored queries not plotted. `}
+              {unfinishedCount > 0 &&
+                `${unfinishedCount} unfinished run${unfinishedCount === 1 ? "" : "s"} not plotted. `}
               {otherTargets.length > 0 &&
                 `Runs for ${otherTargets.join(", ")} not shown.`}
             </div>
@@ -262,7 +280,7 @@ export default function App() {
 
         <section className="mt-8">
           <div className="font-mono text-[11px] uppercase tracking-[0.18em] text-ink2">
-            latest run · per-query results
+            {latestLabel} · per-query results
           </div>
           <div className="mt-3 overflow-hidden rounded-lg border border-panelBorder">
             <table className="w-full border-collapse font-mono text-xs">

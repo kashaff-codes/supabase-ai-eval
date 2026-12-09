@@ -34,7 +34,10 @@ export async function fetchRuns(): Promise<EvalRun[]> {
   const { data, error } = await supabase
     .from("eval_runs")
     .select("*")
-    .order("started_at", { ascending: true });
+    .order("started_at", { ascending: true })
+    // Tie-breaker so two runs with the same started_at always come back in
+    // the same order, and the run numbers and "latest" pick stay stable.
+    .order("id", { ascending: true });
   if (error) throw error;
   return data ?? [];
 }
@@ -55,24 +58,27 @@ function mean(values: (number | null)[]): number | null {
 }
 
 // Aggregate pass rate / avg scores per run, for the trend line.
-// A query that errored writes no eval_results row, so results.length is the
-// number of scored queries. A run with none scored has no pass rate at all:
-// its metrics are null rather than 0, so the chart can leave it out instead of
-// plotting a failure that never happened.
+// A query that errored writes no eval_results row, and a row whose passed is
+// null has no verdict, so neither counts as scored. A run with none scored has
+// no pass rate at all: its metrics are null rather than 0, so the chart can
+// leave it out instead of plotting a failure that never happened.
+// finished_at is set only when run_eval.py reaches the end, so a run without
+// it is still going or was interrupted, and its rows are not the full run.
 export async function fetchRunSummaries() {
   const runs = await fetchRuns();
   const summaries = await Promise.all(
     runs.map(async (run, index) => {
       const results = await fetchResultsForRun(run.id);
-      const scored = results.length;
+      const scored = results.filter((r) => r.passed !== null).length;
       const passRate = scored
-        ? results.filter((r) => r.passed).length / scored
+        ? results.filter((r) => r.passed === true).length / scored
         : null;
       return {
         run,
         runNumber: index + 1,
         results,
         scored,
+        finished: run.finished_at !== null,
         passRate,
         avgRetrieval: mean(results.map((r) => r.retrieval_relevance)),
         avgAccuracy: mean(results.map((r) => r.answer_accuracy)),
