@@ -32,7 +32,7 @@ import config  # noqa: F401 - loads the repo-root .env
 from anthropic import Anthropic
 from db_client import get_supabase_client
 from rag_agent import MODEL
-from targets import TARGET_NAMES, get_target
+from targets import TARGET_NAMES, get_target, query_target
 
 EMBED_MODEL = os.environ.get("EMBEDDING_MODEL", "voyage-3-lite")
 PASS_THRESHOLD = 0.7
@@ -200,6 +200,7 @@ def _dim1(target_name: str) -> str:
         "supabase_docs": "relevance",
         "cerebro_news": "grounding",
         "apollo_explain": "numeric_fidelity",
+        "openclaw_agent": "grounding",
     }.get(target_name, "dim1")
 
 
@@ -219,7 +220,7 @@ def _corpus_problem(client, target_name: str) -> str | None:
 
     Only meaningful for targets that retrieve; others return None untouched.
     """
-    if target_name != "supabase_docs":
+    if query_target(target_name) != "supabase_docs":
         return None
     try:
         res = client.table("document_chunks").select("id").limit(1).execute()
@@ -241,7 +242,7 @@ def _corpus_problem(client, target_name: str) -> str | None:
 def run_eval(label: str, k: int, target_name: str, limit: int | None = None) -> int:
     target = get_target(target_name)
     client = get_supabase_client()
-    queries = load_eval_queries(client, target_name)
+    queries = load_eval_queries(client, query_target(target_name))
 
     if not queries:
         print(f"No eval_queries found for target {target_name!r}. "
