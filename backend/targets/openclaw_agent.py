@@ -42,13 +42,21 @@ def _openclaw_bin() -> str:
 
 
 def _final_text(stdout: str) -> str:
-    """The agent's reply from `openclaw agent --json` output."""
+    """The agent's reply from `openclaw agent --json` output.
+
+    Shape, as observed on OpenClaw 2026.12.6:
+        {"status": "ok", "result": {"payloads": [{"text": ...}],
+                                    "meta": {"finalAssistantVisibleText": ...}}}
+    """
     data = json.loads(stdout)
-    for key in ("final", "reply", "text", "output"):
-        if isinstance(data.get(key), str) and data[key].strip():
-            return data[key]
-    payloads = data.get("payloads") or []
-    texts = [p.get("text", "") for p in payloads if isinstance(p, dict)]
+    if data.get("status") not in (None, "ok"):
+        raise RuntimeError(f"openclaw run status {data.get('status')!r}: {data.get('summary')}")
+    result = data.get("result") or {}
+    visible = (result.get("meta") or {}).get("finalAssistantVisibleText")
+    if isinstance(visible, str) and visible.strip():
+        return visible
+    payloads = result.get("payloads") or []
+    texts = [p.get("text") or "" for p in payloads if isinstance(p, dict)]
     if any(texts):
         return "\n".join(t for t in texts if t)
     raise RuntimeError(f"no reply text in openclaw output: {stdout[:300]}")

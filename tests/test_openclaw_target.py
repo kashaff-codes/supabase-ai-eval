@@ -17,19 +17,34 @@ from targets import openclaw_agent as oc  # noqa: E402
 from targets import query_target  # noqa: E402
 
 
-def test_final_text_reads_final_field():
-    assert oc._final_text('{"ok": true, "final": "Use ALTER TABLE ... ENABLE ROW LEVEL SECURITY."}') \
-        == "Use ALTER TABLE ... ENABLE ROW LEVEL SECURITY."
+def _agent_json(visible=None, payloads=(), status="ok"):
+    """Trimmed `openclaw agent --json` output, shape from OpenClaw 2026.12.6."""
+    return json.dumps({
+        "runId": "r1", "status": status, "summary": "completed",
+        "result": {
+            "payloads": [{"text": t, "mediaUrl": None} for t in payloads],
+            "meta": {"finalAssistantVisibleText": visible},
+        },
+    })
+
+
+def test_final_text_reads_visible_text():
+    assert oc._final_text(_agent_json("Enable RLS [1]", ["Enable RLS [1]"])) == "Enable RLS [1]"
 
 
 def test_final_text_falls_back_to_payloads():
-    out = json.dumps({"payloads": [{"text": "part one"}, {"text": ""}, {"text": "part two"}]})
+    out = _agent_json(None, ["part one", "", "part two"])
     assert oc._final_text(out) == "part one\npart two"
 
 
 def test_final_text_without_reply_raises():
     with pytest.raises(RuntimeError, match="no reply text"):
-        oc._final_text('{"ok": true, "final": "  "}')
+        oc._final_text(_agent_json("  "))
+
+
+def test_final_text_failed_run_raises():
+    with pytest.raises(RuntimeError, match="status 'error'"):
+        oc._final_text(_agent_json("x", status="error"))
 
 
 def test_calls_since_skips_old_and_broken_lines(tmp_path, monkeypatch):
@@ -69,7 +84,7 @@ def test_answer_uses_chunks_the_skill_returned(tmp_path, monkeypatch):
             "sources": [{"content": "RLS chunk", "similarity": 0.69}],
         }) + "\n", encoding="utf-8")
 
-    monkeypatch.setattr(oc.subprocess, "run", _stub_run('{"final": "Enable RLS [1]"}', write_trace=skill_called))
+    monkeypatch.setattr(oc.subprocess, "run", _stub_run(_agent_json("Enable RLS [1]"), write_trace=skill_called))
     r = oc.OpenClawAgentTarget().answer("How do I enable RLS?", "", 5)
     assert r.answer == "Enable RLS [1]"
     assert r.context == ["RLS chunk"]
@@ -79,7 +94,7 @@ def test_answer_uses_chunks_the_skill_returned(tmp_path, monkeypatch):
 def test_answer_without_skill_call_has_no_context(tmp_path, monkeypatch):
     monkeypatch.setattr(oc, "TRACE", tmp_path / "calls.jsonl")
     monkeypatch.setenv("OPENCLAW_BIN", "openclaw")
-    monkeypatch.setattr(oc.subprocess, "run", _stub_run('{"final": "From memory"}'))
+    monkeypatch.setattr(oc.subprocess, "run", _stub_run(_agent_json("From memory")))
     r = oc.OpenClawAgentTarget().answer("q", "", 5)
     assert r.context == []
     assert r.evidence["skill_calls"] == 0
