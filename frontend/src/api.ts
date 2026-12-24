@@ -14,6 +14,7 @@ export type EvalRun = {
   started_at: string;
   finished_at: string | null;
   notes: string | null;
+  target: string | null;
 };
 
 export type EvalResult = {
@@ -33,7 +34,10 @@ export async function fetchRuns(): Promise<EvalRun[]> {
   const { data, error } = await supabase
     .from("eval_runs")
     .select("*")
-    .order("started_at", { ascending: true });
+    .order("started_at", { ascending: true })
+    // Tie-breaker so two runs with the same started_at always come back in
+    // the same order, and the run numbers and "latest" pick stay stable.
+    .order("id", { ascending: true });
   if (error) throw error;
   return data ?? [];
 }
@@ -47,27 +51,38 @@ export async function fetchResultsForRun(runId: string): Promise<EvalResult[]> {
   return data ?? [];
 }
 
+// Mean of the non-null values, or null when there are none.
+function mean(values: (number | null)[]): number | null {
+  const present = values.filter((v): v is number => v !== null);
+  return present.length ? present.reduce((a, b) => a + b, 0) / present.length : null;
+}
+
 // Aggregate pass rate / avg scores per run, for the trend line.
+// A query that errored writes no eval_results row, and a row whose passed is
+// null has no verdict, so neither counts as scored. A run with none scored has
+// no pass rate at all: its metrics are null rather than 0, so the chart can
+// leave it out instead of plotting a failure that never happened.
+// finished_at is set only when run_eval.py reaches the end, so a run without
+// it is still going or was interrupted, and its rows are not the full run.
 export async function fetchRunSummaries() {
   const runs = await fetchRuns();
   const summaries = await Promise.all(
-    runs.map(async (run) => {
+    runs.map(async (run, index) => {
       const results = await fetchResultsForRun(run.id);
-      const n = results.length || 1;
-      const passRate = results.filter((r) => r.passed).length / n;
-      const avgRetrieval =
-        results.reduce((s, r) => s + (r.retrieval_relevance ?? 0), 0) / n;
-      const avgAccuracy =
-        results.reduce((s, r) => s + (r.answer_accuracy ?? 0), 0) / n;
-      const avgLatency =
-        results.reduce((s, r) => s + (r.latency_ms ?? 0), 0) / n;
+      const scored = results.filter((r) => r.passed !== null).length;
+      const passRate = scored
+        ? results.filter((r) => r.passed === true).length / scored
+        : null;
       return {
         run,
+        runNumber: index + 1,
         results,
+        scored,
+        finished: run.finished_at !== null,
         passRate,
-        avgRetrieval,
-        avgAccuracy,
-        avgLatency,
+        avgRetrieval: mean(results.map((r) => r.retrieval_relevance)),
+        avgAccuracy: mean(results.map((r) => r.answer_accuracy)),
+        avgLatency: mean(results.map((r) => r.latency_ms)),
       };
     })
   );

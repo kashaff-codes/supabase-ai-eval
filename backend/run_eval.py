@@ -110,13 +110,13 @@ def finish_eval_run(client, run_id: str):
     }).eq("id", run_id).execute()
 
 
-def judge_result(query: str, expected: str, response, rubric: str) -> dict:
-    """Score one response with Claude, against the target's own rubric."""
-    client = Anthropic()
-    context_block = "\n".join(f"[{i+1}] {c[:300]}" for i, c in enumerate(response.context))
+def build_judge_prompt(query: str, expected: str, response, rubric: str) -> str:
+    # Passages go in whole. They used to be cut to 300 characters, so the judge
+    # marked correct details from further down a passage as invented.
+    context_block = "\n".join(f"[{i+1}] {c}" for i, c in enumerate(response.context))
     evidence_block = json.dumps(response.evidence, indent=2, default=str)[:1500]
 
-    prompt = f"""You are an evaluation judge. Score the system's output on two dimensions, each 0.0-1.0, using EXACTLY these definitions:
+    return f"""You are an evaluation judge. Score the system's output on two dimensions, each 0.0-1.0, using EXACTLY these definitions:
 
 {rubric}
 
@@ -138,6 +138,11 @@ System output:
 Respond ONLY with a JSON object like:
 {{"retrieval_relevance": 0.8, "answer_accuracy": 0.9, "reasoning": "brief explanation"}}"""
 
+
+def judge_result(query: str, expected: str, response, rubric: str) -> dict:
+    """Score one response with Claude, against the target's own rubric."""
+    client = Anthropic()
+    prompt = build_judge_prompt(query, expected, response, rubric)
     # max_tokens has to cover reasoning as well as the answer. At 400 the budget
     # was being spent on thinking, so the JSON came back empty or truncated and
     # every judge call died on a decode error.
