@@ -7,6 +7,8 @@ type Props = {
   columns: Summary[];
   current: Summary;
   onSelect: (runNumber: number) => void;
+  // What the judge's first score measures for this system.
+  firstScore: string;
 };
 
 type Question = { id: string; text: string; category: string | null };
@@ -149,7 +151,7 @@ function Why({ result, runNumber }: { result: EvalResult | undefined; runNumber:
   );
 }
 
-export function MarkSheet({ columns, current, onSelect }: Props) {
+export function MarkSheet({ columns, current, onSelect, firstScore }: Props) {
   // On load the sheet is marked run by run, then rests. Picking a run ends that
   // early, so it never makes anyone wait, and re-marks only the picked column.
   const [marking, setMarking] = useState(true);
@@ -206,7 +208,7 @@ export function MarkSheet({ columns, current, onSelect }: Props) {
             <td role="cell" className="trend-cell" colSpan={n} aria-colspan={n}>
               <Trend columns={columns} current={current} />
             </td>
-            <td role="cell" className="average" data-label="Avg retrieval"><Count value={current.avgRetrieval} format={score} /></td>
+            <td role="cell" className="average" data-label={`Avg ${firstScore.toLowerCase()}`}><Count value={current.avgRetrieval} format={score} /></td>
             <td role="cell" className="average" data-label="Avg accuracy"><Count value={current.avgAccuracy} format={score} /></td>
             <td role="cell" className="average" data-label="Avg latency"><Count value={current.avgLatency} format={seconds} /></td>
           </tr>
@@ -227,7 +229,7 @@ export function MarkSheet({ columns, current, onSelect }: Props) {
                 </button>
               </th>
             ))}
-            <th role="columnheader" scope="col" className="metric">Retrieval</th>
+            <th role="columnheader" scope="col" className="metric">{firstScore}</th>
             <th role="columnheader" scope="col" className="metric">Accuracy</th>
             <th role="columnheader" scope="col" className="metric">Latency</th>
           </tr>
@@ -266,7 +268,7 @@ export function MarkSheet({ columns, current, onSelect }: Props) {
                 ))}
                 {r ? (
                   <>
-                    <td role="cell" className="metric" data-label="Retrieval"><span key={current.run.id} className="swap">{score(r.retrieval_relevance)}</span></td>
+                    <td role="cell" className="metric" data-label={firstScore}><span key={current.run.id} className="swap">{score(r.retrieval_relevance)}</span></td>
                     <td role="cell" className="metric" data-label="Accuracy"><span key={current.run.id} className="swap">{score(r.answer_accuracy)}</span></td>
                     <td role="cell" className="metric" data-label="Latency"><span key={current.run.id} className="swap">{seconds(r.latency_ms)}</span></td>
                   </>

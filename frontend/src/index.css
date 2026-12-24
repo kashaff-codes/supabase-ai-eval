@@ -260,8 +260,10 @@ tbody .question { align-self: stretch; padding: 0 20px 0 0; }
   transition: transform var(--glide) var(--ease-glide);
 }
 
-.run button {
-  width: 100%;
+.systems { display: flex; margin: 20px 0 -20px -4px; }
+.systems button { min-width: 112px; }
+
+.run button, .systems button {
   height: 44px;
   padding: 0;
   border: 0;
@@ -271,7 +273,8 @@ tbody .question { align-self: stretch; padding: 0 20px 0 0; }
   font: 400 var(--text-small) / 1 var(--font-figures);
   cursor: pointer;
 }
-.run button span {
+.run button { width: 100%; }
+.run button span, .systems button span {
   display: grid;
   place-items: center;
   height: 28px;
@@ -282,9 +285,10 @@ tbody .question { align-self: stretch; padding: 0 20px 0 0; }
   box-shadow: 0 2px 0 0 var(--color-key-edge);
   transition: transform 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
 }
-.run button:active span { transform: translateY(2px); box-shadow: none; }
-.run button[aria-pressed="true"] { color: var(--color-on-accent); font-weight: 500; }
-.run button[aria-pressed="true"] span { border-color: var(--color-accent-edge); background: var(--color-accent); box-shadow: none; transform: translateY(2px); }
+.systems button span { padding-inline: 12px; font-family: var(--font-body); }
+.run button:active span, .systems button:active span { transform: translateY(2px); box-shadow: none; }
+.run button[aria-pressed="true"], .systems button[aria-pressed="true"] { color: var(--color-on-accent); font-weight: 500; }
+.run button[aria-pressed="true"] span, .systems button[aria-pressed="true"] span { border-color: var(--color-accent-edge); background: var(--color-accent); box-shadow: none; transform: translateY(2px); }
 .row-head .question { display: flex; justify-content: space-between; padding-right: 12px; }
 
 .cell { display: grid; place-items: center; align-self: stretch; padding: 0; cursor: pointer; }
@@ -345,8 +349,8 @@ tbody .question { align-self: stretch; padding: 0 20px 0 0; }
 
 @media (hover: hover) and (pointer: fine) {
   .question button:hover .chevron { stroke: var(--color-accent); }
-  .run button[aria-pressed="false"]:hover { color: var(--color-ink); }
-  .run button[aria-pressed="false"]:hover span { background: var(--color-band); }
+  .run button[aria-pressed="false"]:hover, .systems button[aria-pressed="false"]:hover { color: var(--color-ink); }
+  .run button[aria-pressed="false"]:hover span, .systems button[aria-pressed="false"]:hover span { background: var(--color-band); }
 }
 
 /* On load: marks drawn run by run, the trend and skyline keeping pace. */

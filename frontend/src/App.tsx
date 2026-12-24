@@ -9,6 +9,13 @@ export type Summary = Awaited<ReturnType<typeof fetchRunSummaries>>[number];
 // A run counts as a result only once it has finished and scored something.
 const isResult = (s: Summary) => s.finished && s.scored > 0;
 
+// The systems that answer the same questions, so their runs can share this page.
+// The first is what the page opens on, whichever of them ran last.
+const SYSTEMS = [
+  { target: "supabase_docs", name: "Docs agent" },
+  { target: "openclaw_agent", name: "OpenClaw" },
+];
+
 // The sheet has a column per run, so it holds the most recent ones only.
 const MAX_COLUMNS = 10;
 
@@ -90,28 +97,41 @@ function Loading() {
 const percentage = (n: number | null) => `${Math.round((n ?? 0) * 100)}%`;
 
 function Dashboard({ summaries }: { summaries: Summary[] }) {
-  const newest = summaries[summaries.length - 1];
-  // When a newer run exists that isn't a result (still running, interrupted, or
-  // every query errored), the page says so instead of calling an older run latest.
-  const latest = [...summaries].reverse().find(isResult) ?? newest;
-  const target = latest.run.target;
+  const [picked, setPicked] = useState(runFromHash);
+  useEffect(() => {
+    const onHash = () => setPicked(runFromHash());
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
 
-  // Only results for the same target as the latest one. Runs that errored
-  // before writing any results would otherwise read as 0%, and unfinished runs
-  // as whatever they had written so far.
+  const newestResult = (runs: Summary[]) => [...runs].reverse().find(isResult);
+  const newestLogged = summaries[summaries.length - 1];
+  // Only systems with a result to show. A picked run brings its own system with
+  // it, so a link to an OpenClaw run opens on OpenClaw.
+  const systems = SYSTEMS.flatMap(({ target, name }) => {
+    const latest = newestResult(summaries.filter((s) => s.run.target === target));
+    return latest ? [{ target, name, latest }] : [];
+  });
+  const pickedTarget = summaries.find((s) => s.runNumber === picked)?.run.target;
+  const system = systems.find((s) => s.target === pickedTarget) ?? systems[0];
+  const target = system
+    ? system.target
+    : (newestResult(summaries) ?? newestLogged).run.target;
+
+  // Only results for one target. Runs that errored before writing any results
+  // would otherwise read as 0%, and unfinished runs as whatever they had
+  // written so far.
   const sameTarget = summaries.filter((s) => s.run.target === target);
   const results = sameTarget.filter(isResult);
   const columns = results.slice(-MAX_COLUMNS);
-
-  const [selected, setSelected] = useState(() => runFromHash() ?? latest.runNumber);
-  useEffect(() => {
-    const onHash = () => setSelected(runFromHash() ?? latest.runNumber);
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
-  }, [latest.runNumber]);
+  // When a newer run exists that isn't a result (still running, interrupted, or
+  // every query errored), the page says so instead of calling an older run latest.
+  const newest = sameTarget[sameTarget.length - 1];
+  const latest = newestResult(sameTarget) ?? newest;
+  const selected = picked ?? latest.runNumber;
 
   const select = (runNumber: number) => {
-    setSelected(runNumber);
+    setPicked(runNumber);
     window.history.replaceState(null, "", `#run-${runNumber}`);
   };
 
@@ -127,7 +147,9 @@ function Dashboard({ summaries }: { summaries: Summary[] }) {
   const unfinished = sameTarget.filter((s) => !s.finished).length;
   const otherTargets = [
     ...new Set(
-      summaries.map((s) => s.run.target).filter((t): t is string => !!t && t !== target)
+      summaries
+        .map((s) => s.run.target)
+        .filter((t): t is string => !!t && t !== target && !systems.some((s) => s.target === t))
     ),
   ];
   const leftOut = [
@@ -143,9 +165,24 @@ function Dashboard({ summaries }: { summaries: Summary[] }) {
       <div className="bar">
         <span className="wordmark">supabase-ai-eval</span>
         <span className="quiet">
-          {plural(summaries.length, "run")} logged, newest {formatDate(newest.run.started_at)}
+          {plural(summaries.length, "run")} logged, newest {formatDate(newestLogged.run.started_at)}
         </span>
       </div>
+
+      {systems.length > 1 && (
+        <div className="systems" role="group" aria-label="System being tested">
+          {systems.map((s) => (
+            <button
+              key={s.target}
+              type="button"
+              aria-pressed={s.target === target}
+              onClick={() => s.target !== target && select(s.latest.runNumber)}
+            >
+              <span>{s.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       <header className="lede" aria-live="polite" aria-atomic="true">
         <h1>
@@ -190,18 +227,27 @@ function Dashboard({ summaries }: { summaries: Summary[] }) {
       <Field rates={columns.map((s) => s.passRate ?? 0)} index={columns.indexOf(current)} />
 
       {columns.length > 0 && (
-        <MarkSheet columns={columns} current={current} onSelect={select} />
+        <MarkSheet
+          columns={columns}
+          current={current}
+          onSelect={select}
+          // OpenClaw is judged on whether it stuck to the passages it was given.
+          firstScore={target === "openclaw_agent" ? "Grounding" : "Retrieval"}
+        />
       )}
 
       <footer className="notes">
         <p>
           {target === "supabase_docs" &&
             "A retrieval agent answers questions about the Supabase docs, and a judge model marks each answer. "}
+          {target === "openclaw_agent" &&
+            "OpenClaw answers the same questions with a skill that searches the same docs, and a judge model marks each answer. "}
           Open a question, or click a mark, to read why the judge passed or failed it. A dash
           means the question has no score in that run. {leftOut.join(" ")}
         </p>
         <p>
-          Answers by {current.run.model_used}. Embeddings by {current.run.embed_model}.
+          {/* OpenClaw writes its reply with its own model, which the run doesn't record. */}
+          {target === "openclaw_agent" ? "Skill and judge" : "Answers"} by {current.run.model_used}. Embeddings by {current.run.embed_model}.
           {current.run.git_commit ? ` Commit ${current.run.git_commit.slice(0, 7)}.` : ""}
         </p>
       </footer>
