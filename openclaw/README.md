@@ -46,6 +46,9 @@ cd backend
 python run_eval.py --target openclaw_agent --label "openclaw + supabase-docs skill"
 ```
 
+The run is saved to the database and shows up on the dashboard under its own
+"OpenClaw" button. The page still opens on the `supabase_docs` results.
+
 It sends each `supabase_docs` question to `openclaw agent --json` and scores
 the reply with the same judge. Every skill call is logged to
 `openclaw/.trace/calls.jsonl`, and the judge scores grounding on the chunks the
