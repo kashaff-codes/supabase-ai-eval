@@ -1,6 +1,7 @@
 import { CSSProperties, useEffect, useState } from "react";
 import type { EvalResult } from "./api";
 import type { Summary } from "./App";
+import { Count } from "./Count";
 
 type Props = {
   columns: Summary[];
@@ -75,9 +76,9 @@ function Trend({ columns, current }: { columns: Summary[]; current: Summary }) {
       .join(" ");
   const index = columns.indexOf(current);
   const questionCount = questionsIn(columns).length;
-  const at = (v: number | null): CSSProperties => ({
-    left: `${((index + 0.5) / n) * 100}%`,
-    top: `${100 - (v ?? 0) * 100}%`,
+  // Moves a layer the size of the plot, so the points glide without relayout.
+  const at = (v: number): CSSProperties => ({
+    transform: `translate(${((index + 0.5) / n) * 100}%, ${100 - v * 100}%)`,
   });
   return (
     <div className="trend">
@@ -117,19 +118,24 @@ function Trend({ columns, current }: { columns: Summary[]; current: Summary }) {
           )
       )}
       {index >= 0 && current.avgAccuracy !== null && (
-        <span className="dot dot-accuracy" style={at(current.avgAccuracy)} aria-hidden="true" />
+        <span className="point" style={at(current.avgAccuracy)} aria-hidden="true">
+          <span className="dot dot-accuracy" />
+        </span>
       )}
       {index >= 0 && current.passRate !== null && (
-        <span className="dot dot-pass" style={at(current.passRate)} aria-hidden="true" />
+        <span className="point" style={at(current.passRate)} aria-hidden="true">
+          <span className="dot dot-pass" />
+        </span>
       )}
     </div>
   );
 }
 
 export function MarkSheet({ columns, current, onSelect }: Props) {
-  // The one moving moment: on load the sheet is marked run by run, then rests.
-  // Picking a run ends it early, so it never makes anyone wait.
+  // On load the sheet is marked run by run, then rests. Picking a run ends that
+  // early, so it never makes anyone wait, and re-marks only the picked column.
   const [marking, setMarking] = useState(true);
+  const [picked, setPicked] = useState(false);
   const questions = questionsIn(columns);
   // Time per run shrinks as runs are added, so the whole thing stays under 2s.
   const step = Math.min(170, 1360 / columns.length);
@@ -142,6 +148,7 @@ export function MarkSheet({ columns, current, onSelect }: Props) {
 
   const pick = (runNumber: number) => {
     setMarking(false);
+    setPicked(true);
     onSelect(runNumber);
   };
 
@@ -152,7 +159,7 @@ export function MarkSheet({ columns, current, onSelect }: Props) {
 
   return (
     <div
-      className={marking ? "sheet is-marking" : "sheet"}
+      className={`sheet${marking ? " is-marking" : ""}${picked ? " is-picked" : ""}`}
       style={{ "--n": n, "--n3": n * 3, "--at": index, "--step": `${step}ms` } as CSSProperties}
     >
       {index >= 0 && <span className="band" aria-hidden="true" />}
@@ -173,9 +180,9 @@ export function MarkSheet({ columns, current, onSelect }: Props) {
             <td role="cell" className="trend-cell" colSpan={n} aria-colspan={n}>
               <Trend columns={columns} current={current} />
             </td>
-            <td role="cell" className="average" data-label="Avg retrieval">{score(current.avgRetrieval)}</td>
-            <td role="cell" className="average" data-label="Avg accuracy">{score(current.avgAccuracy)}</td>
-            <td role="cell" className="average" data-label="Avg latency">{seconds(current.avgLatency)}</td>
+            <td role="cell" className="average" data-label="Avg retrieval"><Count value={current.avgRetrieval} format={score} /></td>
+            <td role="cell" className="average" data-label="Avg accuracy"><Count value={current.avgAccuracy} format={score} /></td>
+            <td role="cell" className="average" data-label="Avg latency"><Count value={current.avgLatency} format={seconds} /></td>
           </tr>
           <tr role="row" className="row row-head">
             <th role="columnheader" scope="col" className="question">
@@ -203,7 +210,7 @@ export function MarkSheet({ columns, current, onSelect }: Props) {
           {questions.map((q, row) => {
             const r = resultFor(current, q);
             return (
-              <tr role="row" key={q.id} className="row">
+              <tr role="row" key={q.id} className="row" style={{ "--row": row } as CSSProperties}>
                 <th role="rowheader" scope="row" className="question">
                   {q.text}
                   {q.category && <span className="category">{q.category}</span>}
@@ -221,13 +228,13 @@ export function MarkSheet({ columns, current, onSelect }: Props) {
                 ))}
                 {r ? (
                   <>
-                    <td role="cell" className="metric" data-label="Retrieval">{score(r.retrieval_relevance)}</td>
-                    <td role="cell" className="metric" data-label="Accuracy">{score(r.answer_accuracy)}</td>
-                    <td role="cell" className="metric" data-label="Latency">{seconds(r.latency_ms)}</td>
+                    <td role="cell" className="metric" data-label="Retrieval"><span key={current.run.id} className="swap">{score(r.retrieval_relevance)}</span></td>
+                    <td role="cell" className="metric" data-label="Accuracy"><span key={current.run.id} className="swap">{score(r.answer_accuracy)}</span></td>
+                    <td role="cell" className="metric" data-label="Latency"><span key={current.run.id} className="swap">{seconds(r.latency_ms)}</span></td>
                   </>
                 ) : (
                   <td role="cell" className="metric metric-none" colSpan={3} aria-colspan={3}>
-                    Not scored in run {current.runNumber}
+                    <span key={current.run.id} className="swap">Not scored in run {current.runNumber}</span>
                   </td>
                 )}
               </tr>

@@ -1,5 +1,6 @@
 import { CSSProperties, useCallback, useEffect, useState } from "react";
 import { fetchRunSummaries } from "./api";
+import { Count } from "./Count";
 import { Field } from "./Field";
 import { MarkSheet, questionsIn } from "./MarkSheet";
 
@@ -76,6 +77,7 @@ function Loading() {
         <span className="ghost ghost-title" />
         <span className="ghost ghost-line" />
       </div>
+      <div className="field" aria-hidden="true" />
       <div className="sheet sheet-ghost" aria-hidden="true">
         {Array.from({ length: 8 }, (_, i) => (
           <span key={i} className="ghost ghost-row" style={{ "--i": i } as CSSProperties} />
@@ -84,6 +86,8 @@ function Loading() {
     </main>
   );
 }
+
+const percentage = (n: number | null) => `${Math.round((n ?? 0) * 100)}%`;
 
 function Dashboard({ summaries }: { summaries: Summary[] }) {
   const newest = summaries[summaries.length - 1];
@@ -144,34 +148,46 @@ function Dashboard({ summaries }: { summaries: Summary[] }) {
       </div>
 
       <header className="lede" aria-live="polite" aria-atomic="true">
-        <Field rates={columns.map((s) => s.passRate ?? 0)} />
         <h1>
-          {current.scored > 0
-            ? `Run ${current.runNumber} passed ${passed} of ${plural(current.scored, "question")}`
-            : `Run ${current.runNumber} ${current.finished ? "scored no questions" : "has not finished"}`}
+          <span>
+            Run {current.runNumber} {current.scored > 0 && "passed"}
+          </span>{" "}
+          <span>
+            {current.scored > 0
+              ? `${passed} of ${plural(current.scored, "question")}`
+              : current.finished
+                ? "scored no questions"
+                : "has not finished"}
+          </span>
         </h1>
-        <p>
-          {current.passRate !== null && (
-            <strong>
-              {Math.round(current.passRate * 100)}% of scored questions
-              {noScore > 0 && `, ${noScore} more without a score`}.{" "}
-            </strong>
+        {current.passRate !== null && (
+          <p className="rate">
+            <strong><Count value={current.passRate} format={percentage} /></strong> of scored questions
+          </p>
+        )}
+        <div className="about">
+          <p>
+            {noScore > 0 && current.scored > 0 && (
+              <strong>{plural(noScore, "more question")} without a score. </strong>
+            )}
+            {formatDate(current.run.started_at)}
+            {current.run.run_label ? `, logged as “${current.run.run_label}”` : ""}.
+          </p>
+          {missingRun !== null && (
+            <p className="quiet">
+              Run {missingRun} isn’t on this sheet, so this is run {current.runNumber}.
+            </p>
           )}
-          {formatDate(current.run.started_at)}
-          {current.run.run_label ? `, logged as “${current.run.run_label}”` : ""}.
-        </p>
-        {missingRun !== null && (
-          <p className="quiet">
-            Run {missingRun} isn’t on this sheet, so this is run {current.runNumber}.
-          </p>
-        )}
-        {newest !== latest && (
-          <p className="quiet">
-            Run {newest.runNumber} is newer but{" "}
-            {newest.finished ? "scored no questions" : "has not finished"}.
-          </p>
-        )}
+          {newest !== latest && (
+            <p className="quiet">
+              Run {newest.runNumber} is newer but{" "}
+              {newest.finished ? "scored no questions" : "has not finished"}.
+            </p>
+          )}
+        </div>
       </header>
+
+      <Field rates={columns.map((s) => s.passRate ?? 0)} index={columns.indexOf(current)} />
 
       {columns.length > 0 && (
         <MarkSheet columns={columns} current={current} onSelect={select} />
