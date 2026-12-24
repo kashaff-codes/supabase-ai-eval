@@ -300,7 +300,7 @@ def run_eval(label: str, k: int, target_name: str, limit: int | None = None) -> 
             print(f"  ERROR ({kind}) | {str(exc)[:160]}")
             if consecutive_infra >= MAX_CONSECUTIVE_ERRORS:
                 aborted = True
-                print(f"\nAborting: {consecutive_errors} consecutive infrastructure "
+                print(f"\nAborting: {consecutive_infra} consecutive infrastructure "
                       f"errors. Remaining {len(queries) - i} queries not attempted.")
                 break
 
