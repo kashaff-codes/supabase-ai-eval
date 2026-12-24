@@ -113,7 +113,9 @@ function Dashboard({ summaries }: { summaries: Summary[] }) {
   const current = columns.find((s) => s.runNumber === selected) ?? latest;
   const passed = current.results.filter((r) => r.passed === true).length;
   // Said beside the pass rate, so "6 of 7" can't hide a question that errored.
-  const noScore = questionsIn(columns).length - current.scored;
+  const noScore = questionsIn(columns).filter(
+    (q) => !current.results.some((r) => r.eval_query_id === q.id && r.passed !== null)
+  ).length;
   const missingRun = selected !== current.runNumber ? selected : null;
 
   const unscored = sameTarget.filter((s) => s.finished && s.scored === 0).length;
@@ -140,8 +142,8 @@ function Dashboard({ summaries }: { summaries: Summary[] }) {
         </span>
       </div>
 
-      <header className="lede">
-        <h1 aria-live="polite">
+      <header className="lede" aria-live="polite" aria-atomic="true">
+        <h1>
           {current.scored > 0
             ? `Run ${current.runNumber} passed ${passed} of ${plural(current.scored, "question")}`
             : `Run ${current.runNumber} ${current.finished ? "scored no questions" : "has not finished"}`}

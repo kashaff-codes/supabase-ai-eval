@@ -60,6 +60,10 @@ function Mark({ result }: { result: EvalResult | undefined }) {
   );
 }
 
+// A run that scored under half the questions is a spot check, not a result to
+// read a trend from, so the line marks it with a hollow point.
+const isPartial = (run: Summary, questionCount: number) => run.scored < questionCount / 2;
+
 // Shares its x-axis with the run columns below: each point sits over its run.
 function Trend({ columns, current }: { columns: Summary[]; current: Summary }) {
   const n = columns.length;
@@ -70,6 +74,7 @@ function Trend({ columns, current }: { columns: Summary[]; current: Summary }) {
       .map((p) => `${p.x},${100 - p.v * 100}`)
       .join(" ");
   const index = columns.indexOf(current);
+  const questionCount = questionsIn(columns).length;
   const at = (v: number | null): CSSProperties => ({
     left: `${((index + 0.5) / n) * 100}%`,
     top: `${100 - (v ?? 0) * 100}%`,
@@ -87,7 +92,7 @@ function Trend({ columns, current }: { columns: Summary[]; current: Summary }) {
         preserveAspectRatio="none"
         role="img"
         aria-label={`Pass rate and average answer accuracy by run. ${columns
-          .map((s) => `Run ${s.runNumber}: ${percent(s.passRate)} passed, ${percent(s.avgAccuracy)} accuracy`)
+          .map((s) => `Run ${s.runNumber}: ${percent(s.passRate)} passed, ${percent(s.avgAccuracy)} accuracy, ${s.scored} scored`)
           .join(". ")}.`}
       >
         {[0, 50, 100].map((y) => (
@@ -98,6 +103,19 @@ function Trend({ columns, current }: { columns: Summary[]; current: Summary }) {
           <polyline className="line-pass" points={line((s) => s.passRate)} />
         </g>
       </svg>
+      {columns.map(
+        (s, i) =>
+          s !== current &&
+          s.passRate !== null &&
+          isPartial(s, questionCount) && (
+            <span
+              key={s.run.id}
+              className="dot dot-partial"
+              style={{ left: `${((i + 0.5) / n) * 100}%`, top: `${100 - s.passRate * 100}%` }}
+              aria-hidden="true"
+            />
+          )
+      )}
       {index >= 0 && current.avgAccuracy !== null && (
         <span className="dot dot-accuracy" style={at(current.avgAccuracy)} aria-hidden="true" />
       )}
@@ -112,7 +130,11 @@ export function MarkSheet({ columns, current, onSelect }: Props) {
   // The one moving moment: on load the sheet is marked run by run, then rests.
   // Picking a run ends it early, so it never makes anyone wait.
   const [marking, setMarking] = useState(true);
-  const duration = columns.length * 170 + 500;
+  const questions = questionsIn(columns);
+  // Time per run shrinks as runs are added, so the whole thing stays under 2s.
+  const step = Math.min(170, 1360 / columns.length);
+  const lastMark = (columns.length - 1) * step + (questions.length - 1) * 22 + 400;
+  const duration = Math.max(lastMark, columns.length * step + 400) + 50;
   useEffect(() => {
     const timer = window.setTimeout(() => setMarking(false), duration);
     return () => window.clearTimeout(timer);
@@ -124,7 +146,6 @@ export function MarkSheet({ columns, current, onSelect }: Props) {
   };
 
   const n = columns.length;
-  const questions = questionsIn(columns);
   const index = columns.indexOf(current);
   const resultFor = (run: Summary, q: Question) =>
     run.results.find((r) => r.eval_query_id === q.id);
@@ -132,7 +153,7 @@ export function MarkSheet({ columns, current, onSelect }: Props) {
   return (
     <div
       className={marking ? "sheet is-marking" : "sheet"}
-      style={{ "--n": n, "--n3": n * 3, "--at": index } as CSSProperties}
+      style={{ "--n": n, "--n3": n * 3, "--at": index, "--step": `${step}ms` } as CSSProperties}
     >
       {index >= 0 && <span className="band" aria-hidden="true" />}
       {/* Explicit roles: laying table rows out as a grid drops them in some browsers. */}
@@ -145,8 +166,11 @@ export function MarkSheet({ columns, current, onSelect }: Props) {
             <td role="cell" className="legend">
               <span><i className="key key-pass" />Pass rate</span>
               <span><i className="key key-accuracy" />Average answer accuracy</span>
+              {columns.some((s) => isPartial(s, questions.length)) && (
+                <span><i className="key-partial" />Under half the questions scored</span>
+              )}
             </td>
-            <td role="cell" className="trend-cell">
+            <td role="cell" className="trend-cell" colSpan={n} aria-colspan={n}>
               <Trend columns={columns} current={current} />
             </td>
             <td role="cell" className="average" data-label="Avg retrieval">{score(current.avgRetrieval)}</td>
@@ -189,7 +213,7 @@ export function MarkSheet({ columns, current, onSelect }: Props) {
                     role="cell"
                     key={s.run.id}
                     className={s === current ? "cell is-current" : "cell"}
-                    style={{ "--delay": `${col * 170 + row * 22}ms` } as CSSProperties}
+                    style={{ "--delay": `${col * step + row * 22}ms` } as CSSProperties}
                     onClick={() => pick(s.runNumber)}
                   >
                     <Mark result={resultFor(s, q)} />
@@ -202,7 +226,7 @@ export function MarkSheet({ columns, current, onSelect }: Props) {
                     <td role="cell" className="metric" data-label="Latency">{seconds(r.latency_ms)}</td>
                   </>
                 ) : (
-                  <td role="cell" className="metric metric-none" colSpan={3}>
+                  <td role="cell" className="metric metric-none" colSpan={3} aria-colspan={3}>
                     Not scored in run {current.runNumber}
                   </td>
                 )}
