@@ -189,11 +189,59 @@ table, thead, tbody, tfoot { display: block; }
 }
 
 tbody .row, .row-foot { border-top: 1px solid var(--color-rule); }
-tbody .row { min-height: 58px; }
+tbody .row { grid-template-rows: minmax(58px, auto) auto; }
 
 th { text-align: left; font-weight: 500; }
 
 .question { padding: 8px 32px 8px 0; line-height: 1.35; overflow-wrap: anywhere; text-wrap: pretty; }
+
+tbody .question { align-self: stretch; padding: 0 20px 0 0; }
+.question button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+/* Keeps the focus ring above the open note. */
+.question button:focus-visible { position: relative; z-index: 1; }
+.chevron {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--color-muted);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 240ms var(--ease-out);
+}
+.question button[aria-expanded="true"] .chevron { transform: rotate(180deg); stroke: var(--color-accent); }
+
+/* The judge's note, in the same tint as the selected column so the two join. */
+.why {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-rows: 0fr;
+  padding: 0;
+  visibility: hidden;
+  transition: grid-template-rows 280ms var(--ease-out), visibility 0s 280ms;
+}
+.why.is-open { grid-template-rows: 1fr; visibility: visible; transition-delay: 0s; }
+.why > div { min-height: 0; overflow: hidden; }
+.why-note { margin-bottom: 16px; padding: 16px 20px 18px; border-radius: 6px; background: var(--color-band); text-wrap: pretty; overflow-wrap: anywhere; }
+.why-note p { max-width: 80ch; }
+.why-title { margin-bottom: 4px; font-weight: 500; }
 
 .category { display: block; margin-top: 2px; font-size: var(--text-small); font-weight: 400; color: var(--color-muted); }
 
@@ -296,6 +344,7 @@ th { text-align: left; font-weight: 500; }
 .notes { display: grid; gap: 8px; margin-top: 28px; max-width: 78ch; font-size: var(--text-small); color: var(--color-muted); }
 
 @media (hover: hover) and (pointer: fine) {
+  .question button:hover .chevron { stroke: var(--color-accent); }
   .run button[aria-pressed="false"]:hover { color: var(--color-ink); }
   .run button[aria-pressed="false"]:hover span { background: var(--color-band); }
 }
@@ -361,8 +410,12 @@ code { font-family: var(--font-figures); font-size: 0.9em; }
   .cell { min-height: 40px; border-radius: 6px; }
   .cell.is-current { background: var(--color-band); }
 
-  tbody .row { padding: 16px 0; row-gap: 8px; }
-  .question { padding: 0; }
+  tbody .row { grid-template-rows: none; padding: 8px 0 16px; row-gap: 8px; }
+  .question, tbody .question { padding: 0; }
+  /* Clears the run numbers stuck to the top when a question takes focus. */
+  .question button { scroll-margin-top: 64px; }
+  .why { margin-top: -8px; }
+  .why-note { margin: 12px 0 0; padding: 14px 16px 16px; }
   /* Lets the run numbers stick for the whole table, not just the header. */
   thead { display: contents; }
   .row-head { position: sticky; top: 0; z-index: 1; background: var(--color-sheet); }

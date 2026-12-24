@@ -197,7 +197,8 @@ function Dashboard({ summaries }: { summaries: Summary[] }) {
         <p>
           {target === "supabase_docs" &&
             "A retrieval agent answers questions about the Supabase docs, and a judge model marks each answer. "}
-          A dash means the question has no score in that run. {leftOut.join(" ")}
+          Open a question, or click a mark, to read why the judge passed or failed it. A dash
+          means the question has no score in that run. {leftOut.join(" ")}
         </p>
         <p>
           Answers by {current.run.model_used}. Embeddings by {current.run.embed_model}.

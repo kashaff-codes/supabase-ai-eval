@@ -131,11 +131,31 @@ function Trend({ columns, current }: { columns: Summary[]; current: Summary }) {
   );
 }
 
+// The judge's own words, as run_eval.py stored them with the score.
+function Why({ result, runNumber }: { result: EvalResult | undefined; runNumber: number }) {
+  const scored = result && result.passed !== null;
+  return (
+    <div className="why-note">
+      <p className="why-title">
+        {scored
+          ? `Why the judge ${result.passed ? "passed" : "failed"} it in run ${runNumber}`
+          : `Not scored in run ${runNumber}`}
+      </p>
+      <p>
+        {result?.judge_reasoning ||
+          (scored ? "The judge left no note for this one." : "Without a score, there is no note from the judge.")}
+      </p>
+    </div>
+  );
+}
+
 export function MarkSheet({ columns, current, onSelect }: Props) {
   // On load the sheet is marked run by run, then rests. Picking a run ends that
   // early, so it never makes anyone wait, and re-marks only the picked column.
   const [marking, setMarking] = useState(true);
   const [picked, setPicked] = useState(false);
+  // The question whose note from the judge is open.
+  const [open, setOpen] = useState<string | null>(null);
   const questions = questionsIn(columns);
   // Time per run shrinks as runs are added, so the whole thing stays under 2s.
   const step = Math.min(170, 1360 / columns.length);
@@ -150,6 +170,12 @@ export function MarkSheet({ columns, current, onSelect }: Props) {
     setMarking(false);
     setPicked(true);
     onSelect(runNumber);
+  };
+
+  // A click on a mark asks about that mark: its run, and why it passed or failed.
+  const pickMark = (run: Summary, q: Question) => {
+    if (run !== current) pick(run.runNumber);
+    setOpen(run === current && open === q.id ? null : q.id);
   };
 
   const n = columns.length;
@@ -212,8 +238,20 @@ export function MarkSheet({ columns, current, onSelect }: Props) {
             return (
               <tr role="row" key={q.id} className="row" style={{ "--row": row } as CSSProperties}>
                 <th role="rowheader" scope="row" className="question">
-                  {q.text}
-                  {q.category && <span className="category">{q.category}</span>}
+                  <button
+                    type="button"
+                    aria-expanded={open === q.id}
+                    aria-controls={`why-${q.id}`}
+                    onClick={() => setOpen(open === q.id ? null : q.id)}
+                  >
+                    <span>
+                      {q.text}
+                      {q.category && <span className="category">{q.category}</span>}
+                    </span>
+                    <svg className="chevron" viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M4 6.2l4 4 4-4" />
+                    </svg>
+                  </button>
                 </th>
                 {columns.map((s, col) => (
                   <td
@@ -221,7 +259,7 @@ export function MarkSheet({ columns, current, onSelect }: Props) {
                     key={s.run.id}
                     className={s === current ? "cell is-current" : "cell"}
                     style={{ "--delay": `${col * step + row * 22}ms` } as CSSProperties}
-                    onClick={() => pick(s.runNumber)}
+                    onClick={() => pickMark(s, q)}
                   >
                     <Mark result={resultFor(s, q)} />
                   </td>
@@ -237,6 +275,17 @@ export function MarkSheet({ columns, current, onSelect }: Props) {
                     <span key={current.run.id} className="swap">Not scored in run {current.runNumber}</span>
                   </td>
                 )}
+                <td
+                  role="cell"
+                  id={`why-${q.id}`}
+                  className={open === q.id ? "why is-open" : "why"}
+                  colSpan={n + 4}
+                  aria-colspan={n + 4}
+                >
+                  <div>
+                    <Why key={current.run.id} result={r} runNumber={current.runNumber} />
+                  </div>
+                </td>
               </tr>
             );
           })}
