@@ -14,8 +14,51 @@ import { fetchRunSummaries, EvalResult } from "./api";
 
 type Summary = Awaited<ReturnType<typeof fetchRunSummaries>>[number];
 
-function pct(n: number) {
-  return `${Math.round(n * 100)}%`;
+function pct(n: number | null) {
+  return n === null ? "—" : `${Math.round(n * 100)}%`;
+}
+
+function toPercent(n: number | null) {
+  return n === null ? null : Math.round(n * 100);
+}
+
+function formatPercent(n: number | null) {
+  return n === null ? "—" : `${n}%`;
+}
+
+type TrendPoint = {
+  run: string;
+  label: string;
+  startedAt: string;
+  scored: number;
+  passRate: number | null;
+  accuracy: number | null;
+};
+
+// The x-axis only has room for "#7"; the run label, date and sample size live
+// here so a 1-query smoke test can't be mistaken for a full run.
+function TrendTooltip({
+  active,
+  payload,
+}: {
+  active?: boolean;
+  payload?: { payload: TrendPoint }[];
+}) {
+  if (!active || !payload?.length) return null;
+  const p = payload[0].payload;
+  return (
+    <div className="max-w-xs rounded border border-panelBorder bg-panel px-3 py-2 font-mono text-xs text-ink1">
+      <div className="text-ink2">
+        {p.run} · {new Date(p.startedAt).toLocaleDateString()}
+      </div>
+      <div className="mt-1 whitespace-normal">{p.label}</div>
+      <div className="mt-1 text-signal-green">pass rate {formatPercent(p.passRate)}</div>
+      <div className="text-signal-blue">accuracy {formatPercent(p.accuracy)}</div>
+      <div className="text-ink2">
+        {p.scored} quer{p.scored === 1 ? "y" : "ies"} scored
+      </div>
+    </div>
+  );
 }
 
 function StatPanel({
@@ -44,7 +87,7 @@ function StatPanel({
 function PulseStrip({ summaries }: { summaries: Summary[] }) {
   const data = summaries.map((s, i) => ({
     i,
-    rate: Math.round(s.passRate * 100),
+    rate: toPercent(s.passRate),
   }));
   return (
     <div className="h-16 w-full opacity-90" style={{ filter: "drop-shadow(0 0 6px rgba(52,211,153,0.55))" }}>
@@ -71,7 +114,8 @@ function PulseStrip({ summaries }: { summaries: Summary[] }) {
 }
 
 function PassDot({ passed }: { passed: boolean | null }) {
-  const color = passed ? "bg-signal-green" : "bg-signal-coral";
+  const color =
+    passed === null ? "bg-ink2" : passed ? "bg-signal-green" : "bg-signal-coral";
   return <span className={`inline-block h-2 w-2 rounded-full ${color}`} />;
 }
 
@@ -112,17 +156,47 @@ export default function App() {
     );
   }
 
-  const latest = summaries[summaries.length - 1];
-  const trendData = summaries.map((s, i) => ({
-    run: s.run.run_label || `run ${i + 1}`,
-    passRate: Math.round(s.passRate * 100),
-    accuracy: Math.round(s.avgAccuracy * 100),
+  // A run counts as a result only once it has finished and scored something.
+  const isResult = (s: Summary) => s.finished && s.scored > 0;
+  const newest = summaries[summaries.length - 1];
+  // The stat panels, table and footer describe the most recent result. When a
+  // newer run exists that isn't one (still running, interrupted, or every query
+  // errored), the labels say so instead of calling an older run "latest".
+  const latest = [...summaries].reverse().find(isResult) ?? newest;
+  const latestIsNewest = latest === newest;
+  const latestLabel = latestIsNewest
+    ? "latest run"
+    : `latest scored run · #${latest.runNumber}`;
+  const target = latest.run.target;
+  // Only results for the same target as the latest one. Runs that errored
+  // before writing any results (e.g. before API credits were added) would
+  // otherwise plot as 0%, and unfinished runs as whatever they wrote so far.
+  const sameTarget = summaries.filter((s) => s.run.target === target);
+  const trend = sameTarget.filter(isResult);
+  const unscoredCount = sameTarget.filter(
+    (s) => s.finished && s.scored === 0
+  ).length;
+  const unfinishedCount = sameTarget.filter((s) => !s.finished).length;
+  const otherTargets = [
+    ...new Set(
+      summaries
+        .map((s) => s.run.target)
+        .filter((t): t is string => !!t && t !== target)
+    ),
+  ];
+  const trendData: TrendPoint[] = trend.map((s) => ({
+    run: `#${s.runNumber}`,
+    label: s.run.run_label || "unlabelled run",
+    startedAt: s.run.started_at,
+    scored: s.scored,
+    passRate: toPercent(s.passRate),
+    accuracy: toPercent(s.avgAccuracy),
   }));
 
   return (
     <div className="min-h-screen bg-ink pb-16 text-ink1">
       {/* Signature: oscilloscope pulse strip tracking pass-rate health */}
-      <PulseStrip summaries={summaries} />
+      <PulseStrip summaries={trend} />
 
       <div className="mx-auto max-w-5xl px-6">
         <header className="-mt-10 flex items-end justify-between border-b border-panelBorder pb-6">
@@ -136,52 +210,77 @@ export default function App() {
           </div>
           <div className="text-right font-mono text-xs text-ink2">
             <div>{summaries.length} run{summaries.length === 1 ? "" : "s"} logged</div>
-            <div>latest: {new Date(latest.run.started_at).toLocaleString()}</div>
+            <div>latest: {new Date(newest.run.started_at).toLocaleString()}</div>
+            {!latestIsNewest && (
+              <div>
+                #{newest.runNumber} {newest.finished ? "scored no queries" : "has not finished"}
+              </div>
+            )}
           </div>
         </header>
 
         <section className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <StatPanel label="pass rate (latest run)" value={pct(latest.passRate)} accent="green" />
+          <StatPanel label={`pass rate (${latestLabel})`} value={pct(latest.passRate)} accent="green" />
           <StatPanel
             label="avg retrieval relevance"
-            value={latest.avgRetrieval.toFixed(2)}
+            value={latest.avgRetrieval?.toFixed(2) ?? "—"}
             accent="blue"
           />
           <StatPanel
             label="avg latency"
-            value={`${Math.round(latest.avgLatency)}ms`}
+            value={
+              latest.avgLatency === null ? "—" : `${Math.round(latest.avgLatency)}ms`
+            }
             accent="blue"
           />
         </section>
 
         <section className="mt-8 rounded-lg border border-panelBorder bg-panel p-5">
           <div className="font-mono text-[11px] uppercase tracking-[0.18em] text-ink2">
-            pass rate &amp; accuracy across runs
+            pass rate &amp; accuracy across runs{target ? ` · ${target}` : ""}
           </div>
           <div className="mt-4 h-56">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={trendData}>
                 <CartesianGrid stroke="#1F2A23" vertical={false} />
-                <XAxis dataKey="run" tick={{ fill: "#7C9485", fontSize: 11 }} />
-                <YAxis tick={{ fill: "#7C9485", fontSize: 11 }} domain={[0, 100]} />
-                <Tooltip
-                  contentStyle={{
-                    background: "#121815",
-                    border: "1px solid #1F2A23",
-                    fontFamily: "IBM Plex Mono, monospace",
-                    fontSize: 12,
-                  }}
+                <XAxis
+                  dataKey="run"
+                  tick={{ fill: "#7C9485", fontSize: 11 }}
+                  interval="preserveStartEnd"
+                  minTickGap={12}
                 />
-                <Line type="monotone" dataKey="passRate" stroke="#34D399" strokeWidth={2} dot={false} name="pass rate %" />
-                <Line type="monotone" dataKey="accuracy" stroke="#38BDF8" strokeWidth={2} dot={false} name="accuracy %" />
+                <YAxis
+                  tick={{ fill: "#7C9485", fontSize: 11 }}
+                  domain={[0, 100]}
+                  ticks={[0, 25, 50, 75, 100]}
+                  tickFormatter={(v: number) => `${v}%`}
+                  width={40}
+                />
+                <Tooltip content={<TrendTooltip />} />
+                <Line type="linear" dataKey="passRate" stroke="#34D399" strokeWidth={2} dot={{ r: 3, fill: "#34D399" }} name="pass rate %" />
+                <Line type="linear" dataKey="accuracy" stroke="#38BDF8" strokeWidth={2} dot={{ r: 3, fill: "#38BDF8" }} name="accuracy %" />
               </LineChart>
             </ResponsiveContainer>
           </div>
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-ink2">
+            <span><span className="text-signal-green">━</span> pass rate (of scored queries)</span>
+            <span><span className="text-signal-blue">━</span> avg answer accuracy</span>
+          </div>
+          {(unscoredCount > 0 || unfinishedCount > 0 || otherTargets.length > 0) && (
+            <div className="mt-2 font-mono text-[11px] text-ink2">
+              {unscoredCount > 0 &&
+                `${unscoredCount} run${unscoredCount === 1 ? "" : "s"} with no scored queries not plotted. `}
+              {unfinishedCount > 0 &&
+                `${unfinishedCount} unfinished run${unfinishedCount === 1 ? "" : "s"} not plotted. `}
+              {otherTargets.length > 0 &&
+                `Runs for ${otherTargets.join(", ")} not shown.`}
+            </div>
+          )}
         </section>
 
         <section className="mt-8">
           <div className="font-mono text-[11px] uppercase tracking-[0.18em] text-ink2">
-            latest run · per-query results
+            {latestLabel} · per-query results
           </div>
           <div className="mt-3 overflow-hidden rounded-lg border border-panelBorder">
             <table className="w-full border-collapse font-mono text-xs">
