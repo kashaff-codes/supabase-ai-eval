@@ -24,7 +24,7 @@ dashboard reads the scores from there.
 Reads `eval_runs` and `eval_results` straight from Supabase with the publishable
 key, so it shows the latest run rather than a snapshot of one — pass rate,
 average retrieval relevance and latency, the trend across labelled runs, and the
-per-query breakdown.
+per-query breakdown with the judge's reason for each score.
 
 ## Demo video
 
@@ -191,6 +191,11 @@ and RLS on `storage.objects` and never shows the upload call, so the generator
 correctly declined to invent an API it could not see. That is a corpus coverage
 gap, not a retrieval or model failure, and the eval separated the two.
 
+These scores were logged while the judge still saw only the first 300 characters
+of each retrieved passage. It now reads whole passages, so later runs can score a
+little higher on the same answers. Re-scoring this run's saved answers that way
+left the same 6 passing and the same 1 failing.
+
 > The demo video predates the retrieval fixes below and shows the earlier,
 > broken state.
 
@@ -212,7 +217,13 @@ supabase-ai-eval/
 │   ├── run_eval.py             # orchestrates eval runs, logs to Supabase
 │   └── seed_eval_queries.py    # seeds 8 test queries across categories
 ├── frontend/                   # Vite + React eval dashboard (deployed)
-│   └── src/{App.tsx, api.ts, main.tsx}
+│   └── src/
+│       ├── App.tsx             # page, run picker, headline numbers
+│       ├── MarkSheet.tsx       # question-by-run grid + the judge's reasons
+│       ├── Field.tsx           # skyline drawn from the run scores
+│       ├── Count.tsx           # animated numbers
+│       └── api.ts              # reads eval_runs / eval_results
+├── tests/                      # offline pytest suite (no API keys needed)
 ├── sample_docs/                # 6 local .md files (Auth, RLS, pgvector,
 │                               #   Edge Functions, Storage, CLI Migrations)
 ├── .env.example                # backend env template
