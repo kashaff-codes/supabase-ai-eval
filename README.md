@@ -211,7 +211,7 @@ supabase-ai-eval/
 │   ├── mcp_server.py           # MCP tool surface
 │   ├── run_eval.py             # orchestrates eval runs, logs to Supabase
 │   └── seed_eval_queries.py    # seeds 8 test queries across categories
-├── frontend/                   # Vite + React + Tailwind eval dashboard (deployed)
+├── frontend/                   # Vite + React eval dashboard (deployed)
 │   └── src/{App.tsx, api.ts, main.tsx}
 ├── sample_docs/                # 6 local .md files (Auth, RLS, pgvector,
 │                               #   Edge Functions, Storage, CLI Migrations)
@@ -273,4 +273,4 @@ accelerating support triage.
 ## Stack
 
 Python · FastMCP · supabase-py · Voyage AI · Anthropic Claude · 
-React · Vite · Tailwind · Recharts · pgvector · PostgreSQL
+React · Vite · pgvector · PostgreSQL
