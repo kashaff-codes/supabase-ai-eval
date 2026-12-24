@@ -1,324 +1,189 @@
-import { useEffect, useState } from "react";
-import {
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
-} from "recharts";
-import { fetchRunSummaries, EvalResult } from "./api";
+import { CSSProperties, useCallback, useEffect, useState } from "react";
+import { fetchRunSummaries } from "./api";
+import { MarkSheet, questionsIn } from "./MarkSheet";
 
-type Summary = Awaited<ReturnType<typeof fetchRunSummaries>>[number];
+export type Summary = Awaited<ReturnType<typeof fetchRunSummaries>>[number];
 
-function pct(n: number | null) {
-  return n === null ? "—" : `${Math.round(n * 100)}%`;
-}
+// A run counts as a result only once it has finished and scored something.
+const isResult = (s: Summary) => s.finished && s.scored > 0;
 
-function toPercent(n: number | null) {
-  return n === null ? null : Math.round(n * 100);
-}
+// The sheet has a column per run, so it holds the most recent ones only.
+const MAX_COLUMNS = 10;
 
-function formatPercent(n: number | null) {
-  return n === null ? "—" : `${n}%`;
-}
+const formatDate = (iso: string) =>
+  new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
 
-type TrendPoint = {
-  run: string;
-  label: string;
-  startedAt: string;
-  scored: number;
-  passRate: number | null;
-  accuracy: number | null;
-};
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-// The x-axis only has room for "#7"; the run label, date and sample size live
-// here so a 1-query smoke test can't be mistaken for a full run.
-function TrendTooltip({
-  active,
-  payload,
-}: {
-  active?: boolean;
-  payload?: { payload: TrendPoint }[];
-}) {
-  if (!active || !payload?.length) return null;
-  const p = payload[0].payload;
-  return (
-    <div className="max-w-xs rounded border border-panelBorder bg-panel px-3 py-2 font-mono text-xs text-ink1">
-      <div className="text-ink2">
-        {p.run} · {new Date(p.startedAt).toLocaleDateString()}
-      </div>
-      <div className="mt-1 whitespace-normal">{p.label}</div>
-      <div className="mt-1 text-signal-green">pass rate {formatPercent(p.passRate)}</div>
-      <div className="text-signal-blue">accuracy {formatPercent(p.accuracy)}</div>
-      <div className="text-ink2">
-        {p.scored} quer{p.scored === 1 ? "y" : "ies"} scored
-      </div>
-    </div>
-  );
-}
-
-function StatPanel({
-  label,
-  value,
-  accent,
-}: {
-  label: string;
-  value: string;
-  accent: "green" | "blue";
-}) {
-  const glow = accent === "green" ? "shadow-glowGreen" : "shadow-glowBlue";
-  const color = accent === "green" ? "text-signal-green" : "text-signal-blue";
-  return (
-    <div className={`rounded-lg border border-panelBorder bg-panel p-5 ${glow}`}>
-      <div className="font-mono text-[11px] uppercase tracking-[0.18em] text-ink2">
-        {label}
-      </div>
-      <div className={`mt-2 font-mono text-3xl font-semibold ${color}`}>
-        {value}
-      </div>
-    </div>
-  );
-}
-
-function PulseStrip({ summaries }: { summaries: Summary[] }) {
-  const data = summaries.map((s, i) => ({
-    i,
-    rate: toPercent(s.passRate),
-  }));
-  return (
-    <div className="h-16 w-full opacity-90" style={{ filter: "drop-shadow(0 0 6px rgba(52,211,153,0.55))" }}>
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
-          <defs>
-            <linearGradient id="pulseFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#34D399" stopOpacity={0.35} />
-              <stop offset="100%" stopColor="#34D399" stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <Area
-            type="monotone"
-            dataKey="rate"
-            stroke="#34D399"
-            strokeWidth={1.5}
-            fill="url(#pulseFill)"
-            isAnimationActive={true}
-          />
-        </AreaChart>
-      </ResponsiveContainer>
-    </div>
-  );
-}
-
-function PassDot({ passed }: { passed: boolean | null }) {
-  const color =
-    passed === null ? "bg-ink2" : passed ? "bg-signal-green" : "bg-signal-coral";
-  return <span className={`inline-block h-2 w-2 rounded-full ${color}`} />;
+function runFromHash() {
+  const match = /^#run-(\d+)$/.exec(window.location.hash);
+  return match ? Number(match[1]) : null;
 }
 
 export default function App() {
   const [summaries, setSummaries] = useState<Summary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setError(null);
     fetchRunSummaries()
       .then(setSummaries)
       .catch((e) => setError(e.message ?? String(e)));
   }, []);
-
-  if (error) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-ink p-6 font-mono text-signal-coral">
-        Couldn't reach Supabase: {error}. Check VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY in frontend/.env
-      </div>
-    );
-  }
-
-  if (!summaries) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-ink font-mono text-ink2">
-        connecting…
-      </div>
-    );
-  }
-
-  if (summaries.length === 0) {
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-ink px-6 text-center font-mono text-ink2">
-        <div className="text-signal-green">no eval runs logged yet</div>
-        <div className="text-sm">
-          run <code className="text-signal-blue">python backend/eval/run_eval.py</code> to log your first one
-        </div>
-      </div>
-    );
-  }
-
-  // A run counts as a result only once it has finished and scored something.
-  const isResult = (s: Summary) => s.finished && s.scored > 0;
-  const newest = summaries[summaries.length - 1];
-  // The stat panels, table and footer describe the most recent result. When a
-  // newer run exists that isn't one (still running, interrupted, or every query
-  // errored), the labels say so instead of calling an older run "latest".
-  const latest = [...summaries].reverse().find(isResult) ?? newest;
-  const latestIsNewest = latest === newest;
-  const latestLabel = latestIsNewest
-    ? "latest run"
-    : `latest scored run · #${latest.runNumber}`;
-  const target = latest.run.target;
-  // Only results for the same target as the latest one. Runs that errored
-  // before writing any results (e.g. before API credits were added) would
-  // otherwise plot as 0%, and unfinished runs as whatever they wrote so far.
-  const sameTarget = summaries.filter((s) => s.run.target === target);
-  const trend = sameTarget.filter(isResult);
-  const unscoredCount = sameTarget.filter(
-    (s) => s.finished && s.scored === 0
-  ).length;
-  const unfinishedCount = sameTarget.filter((s) => !s.finished).length;
-  const otherTargets = [
-    ...new Set(
-      summaries
-        .map((s) => s.run.target)
-        .filter((t): t is string => !!t && t !== target)
-    ),
-  ];
-  const trendData: TrendPoint[] = trend.map((s) => ({
-    run: `#${s.runNumber}`,
-    label: s.run.run_label || "unlabelled run",
-    startedAt: s.run.started_at,
-    scored: s.scored,
-    passRate: toPercent(s.passRate),
-    accuracy: toPercent(s.avgAccuracy),
-  }));
+  useEffect(load, [load]);
 
   return (
-    <div className="min-h-screen bg-ink pb-16 text-ink1">
-      {/* Signature: oscilloscope pulse strip tracking pass-rate health */}
-      <PulseStrip summaries={trend} />
-
-      <div className="mx-auto max-w-5xl px-6">
-        <header className="-mt-10 flex items-end justify-between border-b border-panelBorder pb-6">
-          <div>
-            <div className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink2">
-              eval-first agent · live instrumentation
-            </div>
-            <h1 className="mt-1 font-mono text-2xl font-semibold text-ink1">
-              supabase-ai-eval
-            </h1>
-          </div>
-          <div className="text-right font-mono text-xs text-ink2">
-            <div>{summaries.length} run{summaries.length === 1 ? "" : "s"} logged</div>
-            <div>latest: {new Date(newest.run.started_at).toLocaleString()}</div>
-            {!latestIsNewest && (
-              <div>
-                #{newest.runNumber} {newest.finished ? "scored no queries" : "has not finished"}
-              </div>
-            )}
-          </div>
-        </header>
-
-        <section className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <StatPanel label={`pass rate (${latestLabel})`} value={pct(latest.passRate)} accent="green" />
-          <StatPanel
-            label="avg retrieval relevance"
-            value={latest.avgRetrieval?.toFixed(2) ?? "—"}
-            accent="blue"
-          />
-          <StatPanel
-            label="avg latency"
-            value={
-              latest.avgLatency === null ? "—" : `${Math.round(latest.avgLatency)}ms`
-            }
-            accent="blue"
-          />
-        </section>
-
-        <section className="mt-8 rounded-lg border border-panelBorder bg-panel p-5">
-          <div className="font-mono text-[11px] uppercase tracking-[0.18em] text-ink2">
-            pass rate &amp; accuracy across runs{target ? ` · ${target}` : ""}
-          </div>
-          <div className="mt-4 h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={trendData}>
-                <CartesianGrid stroke="#1F2A23" vertical={false} />
-                <XAxis
-                  dataKey="run"
-                  tick={{ fill: "#7C9485", fontSize: 11 }}
-                  interval="preserveStartEnd"
-                  minTickGap={12}
-                />
-                <YAxis
-                  tick={{ fill: "#7C9485", fontSize: 11 }}
-                  domain={[0, 100]}
-                  ticks={[0, 25, 50, 75, 100]}
-                  tickFormatter={(v: number) => `${v}%`}
-                  width={40}
-                />
-                <Tooltip content={<TrendTooltip />} />
-                <Line type="linear" dataKey="passRate" stroke="#34D399" strokeWidth={2} dot={{ r: 3, fill: "#34D399" }} name="pass rate %" />
-                <Line type="linear" dataKey="accuracy" stroke="#38BDF8" strokeWidth={2} dot={{ r: 3, fill: "#38BDF8" }} name="accuracy %" />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-ink2">
-            <span><span className="text-signal-green">━</span> pass rate (of scored queries)</span>
-            <span><span className="text-signal-blue">━</span> avg answer accuracy</span>
-          </div>
-          {(unscoredCount > 0 || unfinishedCount > 0 || otherTargets.length > 0) && (
-            <div className="mt-2 font-mono text-[11px] text-ink2">
-              {unscoredCount > 0 &&
-                `${unscoredCount} run${unscoredCount === 1 ? "" : "s"} with no scored queries not plotted. `}
-              {unfinishedCount > 0 &&
-                `${unfinishedCount} unfinished run${unfinishedCount === 1 ? "" : "s"} not plotted. `}
-              {otherTargets.length > 0 &&
-                `Runs for ${otherTargets.join(", ")} not shown.`}
-            </div>
-          )}
-        </section>
-
-        <section className="mt-8">
-          <div className="font-mono text-[11px] uppercase tracking-[0.18em] text-ink2">
-            {latestLabel} · per-query results
-          </div>
-          <div className="mt-3 overflow-hidden rounded-lg border border-panelBorder">
-            <table className="w-full border-collapse font-mono text-xs">
-              <thead>
-                <tr className="bg-panel text-left text-ink2">
-                  <th className="px-3 py-2 font-medium"> </th>
-                  <th className="px-3 py-2 font-medium">query</th>
-                  <th className="px-3 py-2 font-medium">category</th>
-                  <th className="px-3 py-2 font-medium">retrieval</th>
-                  <th className="px-3 py-2 font-medium">accuracy</th>
-                  <th className="px-3 py-2 font-medium">latency</th>
-                </tr>
-              </thead>
-              <tbody>
-                {latest.results.map((r: EvalResult) => (
-                  <tr key={r.id} className="border-t border-panelBorder text-ink1">
-                    <td className="px-3 py-2"><PassDot passed={r.passed} /></td>
-                    <td className="max-w-xs truncate px-3 py-2">{r.eval_queries?.query}</td>
-                    <td className="px-3 py-2 text-ink2">{r.eval_queries?.category}</td>
-                    <td className="px-3 py-2 text-signal-blue">
-                      {r.retrieval_relevance?.toFixed(2)}
-                    </td>
-                    <td className="px-3 py-2 text-signal-blue">
-                      {r.answer_accuracy?.toFixed(2)}
-                    </td>
-                    <td className="px-3 py-2 text-ink2">{r.latency_ms}ms</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <footer className="mt-8 font-mono text-[11px] text-ink2">
-          model: {latest.run.model_used} · embeddings: {latest.run.embed_model}
-          {latest.run.git_commit ? ` · commit: ${latest.run.git_commit.slice(0, 7)}` : ""}
-        </footer>
-      </div>
+    <div className="desk">
+      {error ? (
+        <main className="message" role="alert">
+          <h1>The eval results didn’t load</h1>
+          <p>Supabase returned: {error}</p>
+          <p className="quiet">
+            Running this locally? Check VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in frontend/.env.
+          </p>
+          <button type="button" className="button" onClick={load}>
+            Try again
+          </button>
+        </main>
+      ) : !summaries ? (
+        <Loading />
+      ) : summaries.length === 0 ? (
+        <main className="message">
+          <h1>No eval runs logged yet</h1>
+          <p>
+            Run <code>python backend/run_eval.py</code> to log the first one.
+          </p>
+        </main>
+      ) : (
+        <Dashboard summaries={summaries} />
+      )}
     </div>
+  );
+}
+
+// Same shape as the page it stands in for, so nothing jumps when data lands.
+function Loading() {
+  return (
+    <main className="page" aria-busy="true">
+      <p className="visually-hidden" role="status">
+        Loading eval runs
+      </p>
+      <div className="bar" aria-hidden="true">
+        <span className="wordmark">supabase-ai-eval</span>
+      </div>
+      <div className="lede" aria-hidden="true">
+        <span className="ghost ghost-title" />
+        <span className="ghost ghost-line" />
+      </div>
+      <div className="sheet sheet-ghost" aria-hidden="true">
+        {Array.from({ length: 8 }, (_, i) => (
+          <span key={i} className="ghost ghost-row" style={{ "--i": i } as CSSProperties} />
+        ))}
+      </div>
+    </main>
+  );
+}
+
+function Dashboard({ summaries }: { summaries: Summary[] }) {
+  const newest = summaries[summaries.length - 1];
+  // When a newer run exists that isn't a result (still running, interrupted, or
+  // every query errored), the page says so instead of calling an older run latest.
+  const latest = [...summaries].reverse().find(isResult) ?? newest;
+  const target = latest.run.target;
+
+  // Only results for the same target as the latest one. Runs that errored
+  // before writing any results would otherwise read as 0%, and unfinished runs
+  // as whatever they had written so far.
+  const sameTarget = summaries.filter((s) => s.run.target === target);
+  const results = sameTarget.filter(isResult);
+  const columns = results.slice(-MAX_COLUMNS);
+
+  const [selected, setSelected] = useState(() => runFromHash() ?? latest.runNumber);
+  useEffect(() => {
+    const onHash = () => setSelected(runFromHash() ?? latest.runNumber);
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, [latest.runNumber]);
+
+  const select = (runNumber: number) => {
+    setSelected(runNumber);
+    window.history.replaceState(null, "", `#run-${runNumber}`);
+  };
+
+  const current = columns.find((s) => s.runNumber === selected) ?? latest;
+  const passed = current.results.filter((r) => r.passed === true).length;
+  // Said beside the pass rate, so "6 of 7" can't hide a question that errored.
+  const noScore = questionsIn(columns).length - current.scored;
+  const missingRun = selected !== current.runNumber ? selected : null;
+
+  const unscored = sameTarget.filter((s) => s.finished && s.scored === 0).length;
+  const unfinished = sameTarget.filter((s) => !s.finished).length;
+  const otherTargets = [
+    ...new Set(
+      summaries.map((s) => s.run.target).filter((t): t is string => !!t && t !== target)
+    ),
+  ];
+  const leftOut = [
+    results.length > columns.length &&
+      `${plural(results.length - columns.length, "earlier run")} not shown.`,
+    unscored > 0 && `${plural(unscored, "run")} with no scored questions left out.`,
+    unfinished > 0 && `${plural(unfinished, "unfinished run")} left out.`,
+    otherTargets.length > 0 && `Runs against ${otherTargets.join(" and ")} left out.`,
+  ].filter(Boolean);
+
+  return (
+    <main className="page">
+      <div className="bar">
+        <span className="wordmark">supabase-ai-eval</span>
+        <span className="quiet">
+          {plural(summaries.length, "run")} logged, newest {formatDate(newest.run.started_at)}
+        </span>
+      </div>
+
+      <header className="lede">
+        <h1 aria-live="polite">
+          {current.scored > 0
+            ? `Run ${current.runNumber} passed ${passed} of ${plural(current.scored, "question")}`
+            : `Run ${current.runNumber} ${current.finished ? "scored no questions" : "has not finished"}`}
+        </h1>
+        <p>
+          {current.passRate !== null && (
+            <strong>
+              {Math.round(current.passRate * 100)}% of scored questions
+              {noScore > 0 && `, ${noScore} more without a score`}.{" "}
+            </strong>
+          )}
+          {formatDate(current.run.started_at)}
+          {current.run.run_label ? `, logged as “${current.run.run_label}”` : ""}.
+        </p>
+        {missingRun !== null && (
+          <p className="quiet">
+            Run {missingRun} isn’t on this sheet, so this is run {current.runNumber}.
+          </p>
+        )}
+        {newest !== latest && (
+          <p className="quiet">
+            Run {newest.runNumber} is newer but{" "}
+            {newest.finished ? "scored no questions" : "has not finished"}.
+          </p>
+        )}
+      </header>
+
+      {columns.length > 0 && (
+        <MarkSheet columns={columns} current={current} onSelect={select} />
+      )}
+
+      <footer className="notes">
+        <p>
+          {target === "supabase_docs" &&
+            "A retrieval agent answers questions about the Supabase docs, and a judge model marks each answer. "}
+          A dash means the question has no score in that run. {leftOut.join(" ")}
+        </p>
+        <p>
+          Answers by {current.run.model_used}. Embeddings by {current.run.embed_model}.
+          {current.run.git_commit ? ` Commit ${current.run.git_commit.slice(0, 7)}.` : ""}
+        </p>
+      </footer>
+    </main>
   );
 }
