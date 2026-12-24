@@ -1,5 +1,6 @@
 import { CSSProperties, useCallback, useEffect, useState } from "react";
 import { fetchRunSummaries } from "./api";
+import { Field } from "./Field";
 import { MarkSheet, questionsIn } from "./MarkSheet";
 
 export type Summary = Awaited<ReturnType<typeof fetchRunSummaries>>[number];
@@ -143,6 +144,7 @@ function Dashboard({ summaries }: { summaries: Summary[] }) {
       </div>
 
       <header className="lede" aria-live="polite" aria-atomic="true">
+        <Field rates={columns.map((s) => s.passRate ?? 0)} />
         <h1>
           {current.scored > 0
             ? `Run ${current.runNumber} passed ${passed} of ${plural(current.scored, "question")}`
