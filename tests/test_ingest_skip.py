@@ -97,6 +97,23 @@ def test_document_missing_a_chunk_is_reloaded(db):
     assert len(db.chunk_ids()) == 2
 
 
+def test_document_split_differently_is_reloaded(db):
+    db.rows["document_chunks"][0]["content"] = "An older split."
+    ingest.ingest_document(URL, "Doc", TEXT)
+    assert "An older split." not in [c["content"] for c in db.rows["document_chunks"]]
+
+
+def test_failed_embedding_keeps_the_old_version(db, monkeypatch):
+    def fail(_texts):
+        raise ConnectionError("embedding provider down")
+
+    before = db.chunk_ids()
+    monkeypatch.setattr(ingest, "embed_texts", fail)
+    with pytest.raises(ConnectionError):
+        ingest.ingest_document(URL, "Doc", "New text.")
+    assert db.chunk_ids() == before
+
+
 def test_force_reloads_an_unchanged_document(db):
     before = db.chunk_ids()
     ingest.ingest_document(URL, "Doc", TEXT, force=True)

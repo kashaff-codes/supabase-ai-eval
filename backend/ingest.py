@@ -70,16 +70,17 @@ def ingest_urls(urls_file: str, force: bool = False):
 
 def ingest_document(source_url: str, title: str, raw_content: str, force: bool = False):
     chunks = chunk_text(raw_content)
-    if not force and is_loaded(source_url, raw_content, len(chunks)):
+    if not force and is_loaded(source_url, raw_content, chunks):
         print(f"  unchanged: {title}")
         return
 
+    # Embedded before anything is deleted, so a failed call leaves the old version.
+    embeddings = embed_texts(chunks) if chunks else []
     doc_id = replace_document(source_url=source_url, title=title, raw_content=raw_content)
     if not chunks:
         print(f"  skipped (no chunks): {title}")
         return
 
-    embeddings = embed_texts(chunks)
     rows = [
         {
             "document_id": doc_id,
