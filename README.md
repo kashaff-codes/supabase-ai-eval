@@ -8,10 +8,11 @@ dropped that index, the same query returned 5 results, led by the Row Level
 Security chunk at 0.69. I replaced it with HNSW, which has no list count to get
 wrong as the table grows.
 
-On the latest run, 6 of the 7 scored queries passed: an 86% pass rate on scored
+After that fix, 6 of the 7 scored queries passed: an 86% pass rate on scored
 queries. One more query errored on a DNS failure, so it was not scored. The one
-real failure is a gap in the docs I ingested, not in retrieval. The details are
-in [Current results](#current-results).
+real failure was a gap in the docs I ingested, not in retrieval. With that gap
+filled, the latest run passed all 8. The details, and why 8 of 8 is a small
+claim, are in [Current results](#current-results).
 
 The project itself is a RAG agent that answers questions about the Supabase docs.
 It logs every retrieval and answer score back into Supabase, and a live
@@ -169,7 +170,24 @@ This is the part that matters for support work — knowing what breaks and why:
 
 ## Current results
 
-Latest run, after the ivfflat fix and a re-ingest:
+Latest run (run 20), after adding docs for the two topics the corpus was missing:
+
+```
+target   supabase_docs
+scored   8/8   (passed 8, failed 0)
+errored  0
+pass rate 100% of scored queries
+```
+
+Read that as "the known gaps are closed", not as "the agent is always right". The
+two new docs, `storage-uploads.md` and `edge-function-secrets.md`, were written
+from the official Supabase guides after seeing which questions failed, and 8
+questions is a small test set. The judge also changed between the two runs, as
+described below.
+
+### Before the new docs
+
+Run 18, after the ivfflat fix and a re-ingest:
 
 ```
 target   supabase_docs
@@ -186,9 +204,9 @@ separately.
 
 The one genuine failure is worth more than the passes. "How do I upload a file to
 Supabase Storage?" scored 0.10 relevance — but retrieval was perfect, ranking the
-Storage chunk first by both vector and hybrid search. The corpus covers buckets
-and RLS on `storage.objects` and never shows the upload call, so the generator
-correctly declined to invent an API it could not see. That is a corpus coverage
+Storage chunk first by both vector and hybrid search. The corpus covered buckets
+and RLS on `storage.objects` and never showed the upload call, so the generator
+correctly declined to invent an API it could not see. That was a corpus coverage
 gap, not a retrieval or model failure, and the eval separated the two.
 
 These scores were logged while the judge still saw only the first 300 characters
@@ -224,8 +242,9 @@ supabase-ai-eval/
 │       ├── Count.tsx           # animated numbers
 │       └── api.ts              # reads eval_runs / eval_results
 ├── tests/                      # offline pytest suite (no API keys needed)
-├── sample_docs/                # 6 local .md files (Auth, RLS, pgvector,
-│                               #   Edge Functions, Storage, CLI Migrations)
+├── sample_docs/                # 8 local .md files (Auth, RLS, pgvector,
+│                               #   Edge Functions + secrets, Storage + uploads,
+│                               #   CLI Migrations)
 ├── .env.example                # backend env template
 └── frontend/.env.example       # frontend env template (anon key only)
 ```
