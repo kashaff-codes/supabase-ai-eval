@@ -262,7 +262,7 @@ cp .env.example .env   # fill in Supabase + Anthropic + Voyage keys
 #    then paste db/hybrid_search.sql for keyword + RRF retrieval
 #    both are idempotent, so re-running either is safe
 
-# 3. ingest sample docs
+# 3. ingest sample docs (re-running skips unchanged ones; --force reloads them all)
 cd backend && python ingest.py --dir ../sample_docs
 
 # 4. run eval
