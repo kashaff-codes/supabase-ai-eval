@@ -25,7 +25,9 @@ dashboard reads the scores from there.
 Reads `eval_runs` and `eval_results` straight from Supabase with the publishable
 key, so it shows the latest run rather than a snapshot of one — pass rate,
 average retrieval relevance and latency, the trend across labelled runs, and the
-per-query breakdown with the judge's reason for each score.
+per-query breakdown with the judge's reason for each score. It opens on this
+project's own agent; the OpenClaw button shows the same questions answered by
+[OpenClaw](#the-same-questions-through-openclaw).
 
 ## Demo video
 
@@ -170,7 +172,7 @@ This is the part that matters for support work — knowing what breaks and why:
 
 ## Current results
 
-Latest run (run 20), after adding docs for the two topics the corpus was missing:
+Latest run of this agent (run 20), after adding docs for the two topics the corpus was missing:
 
 ```
 target   supabase_docs
@@ -184,6 +186,22 @@ two new docs, `storage-uploads.md` and `edge-function-secrets.md`, were written
 from the official Supabase guides after seeing which questions failed, and 8
 questions is a small test set. The judge also changed between the two runs, as
 described below.
+
+### The same questions through OpenClaw
+
+[OpenClaw](openclaw/README.md) is a general-purpose agent. Here it gets this
+project's retrieval as a skill, and the harness scores its replies on the same 8
+questions with the same judge model:
+
+| | Passed | Avg accuracy | Avg latency |
+|---|---|---|---|
+| This agent (run 20) | 8 of 8 | 0.99 | 16.5 s |
+| OpenClaw with the skill (run 21) | 8 of 8 | 0.98 | 24.2 s |
+
+It called the skill once on every question. That is one run each, so the small
+differences are noise, apart from the extra time a second agent adds. Before the
+two new docs existed, OpenClaw passed 6 of 8 (run 19) and missed exactly those
+two questions, saying the docs did not cover them rather than guessing.
 
 ### Before the new docs
 
@@ -241,6 +259,7 @@ supabase-ai-eval/
 │       ├── Field.tsx           # skyline drawn from the run scores
 │       ├── Count.tsx           # animated numbers
 │       └── api.ts              # reads eval_runs / eval_results
+├── openclaw/                   # the RAG as an OpenClaw skill + how to eval it
 ├── tests/                      # offline pytest suite (no API keys needed)
 ├── sample_docs/                # 8 local .md files (Auth, RLS, pgvector,
 │                               #   Edge Functions + secrets, Storage + uploads,
