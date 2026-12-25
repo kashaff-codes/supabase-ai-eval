@@ -6,7 +6,7 @@ import { Count } from "./Count";
 type Props = {
   columns: Summary[];
   current: Summary;
-  onSelect: (runNumber: number) => void;
+  onSelect: (run: Summary) => void;
   // What the judge's first score measures for this system.
   firstScore: string;
 };
@@ -168,15 +168,15 @@ export function MarkSheet({ columns, current, onSelect, firstScore }: Props) {
     return () => window.clearTimeout(timer);
   }, [duration]);
 
-  const pick = (runNumber: number) => {
+  const pick = (run: Summary) => {
     setMarking(false);
     setPicked(true);
-    onSelect(runNumber);
+    onSelect(run);
   };
 
   // A click on a mark asks about that mark: its run, and why it passed or failed.
   const pickMark = (run: Summary, q: Question) => {
-    if (run !== current) pick(run.runNumber);
+    if (run !== current) pick(run);
     setOpen(run === current && open === q.id ? null : q.id);
   };
 
@@ -223,7 +223,7 @@ export function MarkSheet({ columns, current, onSelect, firstScore }: Props) {
                   aria-pressed={s === current}
                   aria-label={`Run ${s.runNumber}, ${s.run.run_label || "unlabelled"}`}
                   title={s.run.run_label || undefined}
-                  onClick={() => pick(s.runNumber)}
+                  onClick={() => pick(s)}
                 >
                   <span>{s.runNumber}</span>
                 </button>
@@ -296,7 +296,7 @@ export function MarkSheet({ columns, current, onSelect, firstScore }: Props) {
           <tr role="row" className="row row-foot">
             <th role="rowheader" scope="row" className="question">Passed</th>
             {columns.map((s) => (
-              <td role="cell" key={s.run.id} className={s === current ? "cell is-current" : "cell"} onClick={() => pick(s.runNumber)}>
+              <td role="cell" key={s.run.id} className={s === current ? "cell is-current" : "cell"} onClick={() => pick(s)}>
                 {s.results.filter((r) => r.passed === true).length}/{s.scored}
               </td>
             ))}

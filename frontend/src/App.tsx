@@ -24,9 +24,15 @@ const formatDate = (iso: string) =>
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-function runFromHash() {
-  const match = /^#run-(\d+)$/.exec(window.location.hash);
-  return match ? Number(match[1]) : null;
+// Links carry the start of the run's id beside its number (#run-19-a6af9836),
+// because numbers shift if an older run is deleted. Number-only links still work.
+const hashFor = (s: Summary) => `#run-${s.runNumber}-${s.run.id.slice(0, 8)}`;
+
+function matchHash(summaries: Summary[], hash: string) {
+  const match = /^#run-(\d+)(?:-([0-9a-f]{8}))?$/.exec(hash);
+  if (!match) return undefined;
+  const [, number, id] = match;
+  return summaries.find((s) => (id ? s.run.id.startsWith(id) : s.runNumber === Number(number)));
 }
 
 export default function App() {
@@ -97,9 +103,9 @@ function Loading() {
 const percentage = (n: number | null) => `${Math.round((n ?? 0) * 100)}%`;
 
 function Dashboard({ summaries }: { summaries: Summary[] }) {
-  const [picked, setPicked] = useState(runFromHash);
+  const [hash, setHash] = useState(window.location.hash);
   useEffect(() => {
-    const onHash = () => setPicked(runFromHash());
+    const onHash = () => setHash(window.location.hash);
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
@@ -112,8 +118,8 @@ function Dashboard({ summaries }: { summaries: Summary[] }) {
     const latest = newestResult(summaries.filter((s) => s.run.target === target));
     return latest ? [{ target, name, latest }] : [];
   });
-  const pickedTarget = summaries.find((s) => s.runNumber === picked)?.run.target;
-  const system = systems.find((s) => s.target === pickedTarget) ?? systems[0];
+  const picked = matchHash(summaries, hash);
+  const system = systems.find((s) => s.target === picked?.run.target) ?? systems[0];
   const target = system
     ? system.target
     : (newestResult(summaries) ?? newestLogged).run.target;
@@ -128,20 +134,19 @@ function Dashboard({ summaries }: { summaries: Summary[] }) {
   // every query errored), the page says so instead of calling an older run latest.
   const newest = sameTarget[sameTarget.length - 1];
   const latest = newestResult(sameTarget) ?? newest;
-  const selected = picked ?? latest.runNumber;
 
-  const select = (runNumber: number) => {
-    setPicked(runNumber);
-    window.history.replaceState(null, "", `#run-${runNumber}`);
+  const select = (run: Summary) => {
+    setHash(hashFor(run));
+    window.history.replaceState(null, "", hashFor(run));
   };
 
-  const current = columns.find((s) => s.runNumber === selected) ?? latest;
+  const current = columns.find((s) => s === picked) ?? latest;
   const passed = current.results.filter((r) => r.passed === true).length;
   // Said beside the pass rate, so "6 of 7" can't hide a question that errored.
   const noScore = questionsIn(columns).filter(
     (q) => !current.results.some((r) => r.eval_query_id === q.id && r.passed !== null)
   ).length;
-  const missingRun = selected !== current.runNumber ? selected : null;
+  const missingRun = hash.startsWith("#run-") && picked !== current;
 
   const unscored = sameTarget.filter((s) => s.finished && s.scored === 0).length;
   const unfinished = sameTarget.filter((s) => !s.finished).length;
@@ -176,7 +181,7 @@ function Dashboard({ summaries }: { summaries: Summary[] }) {
               key={s.target}
               type="button"
               aria-pressed={s.target === target}
-              onClick={() => s.target !== target && select(s.latest.runNumber)}
+              onClick={() => s.target !== target && select(s.latest)}
             >
               <span>{s.name}</span>
             </button>
@@ -210,9 +215,9 @@ function Dashboard({ summaries }: { summaries: Summary[] }) {
             {formatDate(current.run.started_at)}
             {current.run.run_label ? `, logged as “${current.run.run_label}”` : ""}.
           </p>
-          {missingRun !== null && (
+          {missingRun && (
             <p className="quiet">
-              Run {missingRun} isn’t on this sheet, so this is run {current.runNumber}.
+              The run you linked to isn’t on this sheet, so this is run {current.runNumber}.
             </p>
           )}
           {newest !== latest && (
