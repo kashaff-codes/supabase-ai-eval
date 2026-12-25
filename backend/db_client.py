@@ -93,6 +93,16 @@ def get_eval_queries() -> list[dict]:
     return res.data
 
 
+def is_loaded(source_url: str, raw_content: str, chunks: list[str]) -> bool:
+    """True if this exact text is already stored once, split into these chunks."""
+    client = get_supabase_client()
+    docs = client.table("documents").select("id, raw_content").eq("source_url", source_url).execute().data
+    if len(docs) != 1 or docs[0]["raw_content"] != raw_content:
+        return False
+    stored = client.table("document_chunks").select("chunk_index, content").eq("document_id", docs[0]["id"]).execute().data
+    return [c["content"] for c in sorted(stored, key=lambda c: c["chunk_index"])] == chunks
+
+
 def replace_document(source_url: str, title: str, raw_content: str) -> str:
     """Insert a document, replacing any existing one with the same source_url.
 
