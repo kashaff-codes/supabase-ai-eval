@@ -3,6 +3,8 @@
 The docs search from [`backend/mcp_server.py`](../../../backend/mcp_server.py) as a remote MCP
 server on Supabase Edge Functions, so any MCP client can use it from a URL with nothing installed.
 
+Live at `https://wvbheyfoonoobvtkeusm.supabase.co/functions/v1/docs-mcp`.
+
 One tool, `search_supabase_docs`, with a `query` and an optional `limit` from 1 to 10.
 
 - **Read-only, behind row-level security.** It uses the project's publishable key, never the secret one. It can read what the public dashboard can.
@@ -29,7 +31,7 @@ curl -X POST http://127.0.0.1:8000 \
 
 ```bash
 npx supabase login
-npx supabase secrets set VOYAGE_API_KEY=... --project-ref <ref>     # optional
-npx supabase functions deploy docs-mcp --use-api --project-ref <ref>
+npx supabase secrets set VOYAGE_API_KEY=... --remote=<ref>     # optional
+npx supabase functions deploy docs-mcp --use-api --remote=<ref>
 claude mcp add --transport http supabase-ai-eval https://<ref>.supabase.co/functions/v1/docs-mcp
 ```

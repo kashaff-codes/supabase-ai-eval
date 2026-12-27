@@ -365,7 +365,11 @@ Two tools exposed: `search_supabase_docs` (raw retrieval) and
 The search is also written as a [Supabase Edge Function](supabase/functions/docs-mcp/README.md)
 in TypeScript, so a client can reach it by URL with nothing installed. It reads
 through row-level security with the publishable key, and falls back to keyword
-search when the embedding provider is rate limited.
+search when the embedding provider is rate limited. It is live and needs no key:
+
+```bash
+claude mcp add --transport http supabase-ai-eval https://wvbheyfoonoobvtkeusm.supabase.co/functions/v1/docs-mcp
+```
 
 ## What I'd build next
 
