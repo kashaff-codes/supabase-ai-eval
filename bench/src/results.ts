@@ -26,7 +26,8 @@ export const Results = z.object({
   judgeModel: z.string(),
   mcpServerVersion: z.string(),
   skillsCommit: z.string(),
-  runs: z.int().min(1),
+  /** Rounds per setup. Every question got the same number within a setup. */
+  runs: z.partialRecord(z.enum(SETUPS), z.int().min(1)),
   fingerprint: z.string(),
   /** The hash decides which questions two result files may be compared on. */
   questions: z.array(z.object({ id: z.string(), area: z.string(), hash: z.string() })),
@@ -53,7 +54,7 @@ export function findGaps(r: Results): string[] {
   const setups = [...new Set(r.rows.map((row) => row.setup))];
   for (const q of r.questions)
     for (const setup of setups)
-      for (let run = 1; run <= r.runs; run++) {
+      for (let run = 1; run <= (r.runs[setup] ?? 0); run++) {
         const key = `${q.id} / ${setup} / run ${run}`;
         const n = count.get(key) ?? 0;
         if (n !== 1) problems.push(`${key}: ${n} results`);

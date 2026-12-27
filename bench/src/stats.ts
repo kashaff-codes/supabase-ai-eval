@@ -61,6 +61,7 @@ export function pairedDifference(a: Map<string, number>, b: Map<string, number>,
 
 export interface SetupSummary {
   setup: SetupName;
+  runs: number;
   passRate: Interval;
   /** Difference from the no-tools baseline; undefined for the baseline itself. */
   gain?: Interval;
@@ -86,6 +87,7 @@ export function summarize(r: Results): SetupSummary[] {
     const values = [...rates.values()];
     return {
       setup,
+      runs: r.runs[setup] ?? 0,
       passRate: bootstrap(values),
       ...(setup !== BASELINE && baseline.size > 0 ? { gain: pairedDifference(baseline, rates) } : {}),
       unstable: values.filter((v) => v > 0 && v < 1).length,

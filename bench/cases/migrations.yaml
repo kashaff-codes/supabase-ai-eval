@@ -60,7 +60,7 @@
     Google sign-in works in production but on every preview branch it fails as if the client secret were wrong.
     Auth settings are supposed to be copied to branches. What is going on?
   facts:
-    - Auth secrets such as OAuth provider secrets are not copied. The branch gets placeholder values.
+    - Auth secrets such as OAuth provider secrets are not copied to branches.
     - Set the real value with branch secrets.
   source:
     url: https://supabase.com/docs/guides/deployment/branching

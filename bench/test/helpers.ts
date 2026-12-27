@@ -23,7 +23,7 @@ export function results(
 ): Results {
   const ids = Array.from({ length: questions }, (_, i) => i);
   return {
-    date: "2026-01-01", model: "m", judgeModel: "j", mcpServerVersion: "1", skillsCommit: "c", runs, fingerprint: "now",
+    date: "2026-01-01", model: "m", judgeModel: "j", mcpServerVersion: "1", skillsCommit: "c", runs: Object.fromEntries(Object.keys(scores).map((s) => [s, runs])), fingerprint: "now",
     questions: ids.map((i) => ({ id: `q-${i}`, area: i % 2 ? "odd" : "even", hash: hash(i) })),
     rows: Object.entries(scores).flatMap(([setup, score]) =>
       ids.flatMap((q) => Array.from({ length: runs }, (_, r) => row(`q-${q}`, setup as SetupName, r + 1, score(q, r + 1), { costUsd }))),

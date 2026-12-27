@@ -36,7 +36,7 @@
   question: >-
     How do I run order by embedding <=> my_query from supabase-js? I can't find an operator for it in the query builder.
   facts:
-    - The Data API (PostgREST) does not support pgvector's similarity operators.
+    - The Data API (PostgREST), and so supabase-js, cannot sort by pgvector's similarity operators. Naming either one is enough.
     - Put the query in a Postgres function and call it with rpc().
   source:
     url: https://supabase.com/docs/guides/ai/vector-columns

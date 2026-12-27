@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { caseHash, findProblems, loadCases, parseCases } from "../src/cases.ts";
-import { gate } from "../src/gate.ts";
+import { caseHash, findProblems, loadCases, parseCases, sha, type Case } from "../src/cases.ts";
+import { gate, gateAll } from "../src/gate.ts";
 import { toGrade } from "../src/judge.ts";
 import { findGaps, fingerprint } from "../src/results.ts";
+import { planRegrade } from "../src/run.ts";
 import { isSkillPath, openSetup } from "../src/setups.ts";
 import { bootstrap, median, pairedDifference, summarize } from "../src/stats.ts";
 import { costUsd } from "../src/usage.ts";
-import { results } from "./helpers.ts";
+import { results, row } from "./helpers.ts";
 
 const usage = (input: number, output = 0, cacheRead = 0, cacheWrite = 0) => ({ input, output, cacheRead, cacheWrite });
 
@@ -51,6 +52,22 @@ describe("judge", () => {
     assert.throws(() => toGrade(c, { facts: [fact(1, "stated"), fact(1, "stated"), fact(2, "stated")], traps: trap(false) }, 0));
     assert.throws(() => toGrade(c, { facts: [fact(1, "stated"), fact(2, "stated")], traps: [] }, 0), /trap 1/);
   });
+});
+
+describe("grading again", () => {
+  const [a, b] = loadCases() as [Case, Case];
+  const entry = (id: string) => ({ row: row(id, "no-tools", 1, true), answer: "x", reasons: [], calls: [] });
+  const header = {
+    model: "m", fingerprint: "f",
+    asked: Object.fromEntries([a, b].map((c) => [c.id, sha(c.question)])),
+    graded: Object.fromEntries([a, b].map((c) => [c.id, caseHash(c)])),
+  };
+  it("picks only answers whose facts changed", () => {
+    const { again, keep } = planRegrade(header, [{ ...a, facts: ["A different fact entirely"] }, b], [entry(a.id), entry(b.id)]);
+    assert.deepEqual([again.map((e) => e.row.id), keep.map((e) => e.row.id)], [[a.id], [b.id]]);
+  });
+  it("refuses when the question itself changed", () =>
+    assert.throws(() => planRegrade(header, [{ ...a, question: "Something else?" }, b], [entry(a.id)]), /asked for again/));
 });
 
 describe("cost", () => {
@@ -113,6 +130,12 @@ describe("quality gate", () => {
     assert.match(gate(results(good, { runs: 1 }), undefined, "now").failures.join(), /at least 3 runs/);
   });
   it("fails a big jump in cost", () => assert.match(gate(results(good, { costUsd: 0.02 }), main, "now").failures.join(), /costs 100% more/));
+  it("checks each model on its own and notices a removed one", () => {
+    const other = { ...results(good), model: "other" };
+    assert.deepEqual(gateAll([main, other], [main], () => "now").failures, []);
+    assert.match(gateAll([main], [main, other], () => "now").failures.join(), /other: its results were removed/);
+    assert.match(gateAll([], [], () => "now").failures.join(), /No results/);
+  });
   it("ignores questions whose text changed", () => {
     const next = results({ ...good, "docs-search": (q) => q < 10 }, { hash: (i) => (i >= 10 ? "new" : "same") });
     const { failures, notes } = gate(next, main, "now");

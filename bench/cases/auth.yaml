@@ -70,7 +70,6 @@
     Node service, which verifies tokens with the project's JWKS endpoint, still accepted them for several minutes. Why?
   facts:
     - The public keys are cached. Supabase's edge caches the JWKS endpoint for 10 minutes, and client libraries can cache the keys for longer on top.
-    - Supabase's own products do not rely on that cache, which is why they reject the tokens at once.
   source:
     url: https://supabase.com/docs/guides/auth/signing-keys
     quote: This discovery endpoint is cached by Supabase's edge servers for 10 minutes.
@@ -81,7 +80,6 @@
     unique, so Postgres might accept it.
   facts:
     - Do not do it. Only reference the primary key, auth.users.id.
-    - Other columns, indexes and constraints in Supabase-managed tables can change at any time.
   source:
     url: https://supabase.com/docs/guides/auth/managing-user-data
     quote: Primary keys are **guaranteed not to change**.

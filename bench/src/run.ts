@@ -2,7 +2,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { askAgent, type Answer } from "./agent.ts";
-import type { Case } from "./cases.ts";
+import { caseHash, sha, type Case } from "./cases.ts";
 import { judge, type Grade } from "./judge.ts";
 import { fingerprint, type Row } from "./results.ts";
 import { openSetup, type SetupName } from "./setups.ts";
@@ -17,7 +17,13 @@ export interface LogEntry {
 interface Header {
   model: string;
   fingerprint: string;
+  /** What each question asked when it was answered, and what its answers are graded against now. */
+  asked: Record<string, string>;
+  graded: Record<string, string>;
 }
+
+const askedHash = (c: Case) => sha(c.question);
+const hashes = (cases: Case[], hash: (c: Case) => string) => Object.fromEntries(cases.map((c) => [c.id, hash(c)]));
 
 export function readLog(path: string): { header: Header; entries: LogEntry[] } {
   const [first, ...rest] = readFileSync(path, "utf8").split("\n").filter(Boolean);
@@ -56,7 +62,7 @@ export async function runBenchmark(o: RunOptions): Promise<{ spent: number; erro
     if (old.header.fingerprint !== print) throw new Error(`${o.log} was made with other questions or settings. Use another --name.`);
     entries = old.entries;
   } else {
-    writeFileSync(o.log, `${JSON.stringify({ model: o.model, fingerprint: print } satisfies Header)}\n`);
+    writeFileSync(o.log, `${JSON.stringify({ model: o.model, fingerprint: print, asked: hashes(o.cases, askedHash), graded: hashes(o.cases, caseHash) } satisfies Header)}\n`);
   }
 
   const key = (id: string, setup: string, run: number) => `${id}|${setup}|${run}`;
@@ -112,4 +118,43 @@ export async function runBenchmark(o: RunOptions): Promise<{ spent: number; erro
     await Promise.all([...open.values()].map((s) => s.close()));
   }
   return { spent, errors, skipped: total - finished };
+}
+
+/** Rewrites a log with new grades for the questions whose facts or traps changed. The answers stay as they were. */
+export function planRegrade(header: Header, cases: Case[], entries: LogEntry[]): { again: LogEntry[]; keep: LogEntry[] } {
+  const now = new Map(cases.map((c) => [c.id, c]));
+  const again: LogEntry[] = [];
+  const keep: LogEntry[] = [];
+  for (const e of entries) {
+    const c = now.get(e.row.id);
+    if (!c) throw new Error(`${e.row.id} is no longer a question`);
+    if (askedHash(c) !== header.asked[c.id]) throw new Error(`${c.id}: the question itself changed, so its answers have to be asked for again`);
+    (caseHash(c) !== header.graded[c.id] && e.row.outcome === "answered" ? again : keep).push(e);
+  }
+  return { again, keep };
+}
+
+export async function regrade(client: Anthropic, path: string, cases: Case[], maxUsd: number, concurrency: number) {
+  const { header, entries } = readLog(path);
+  const { again, keep } = planRegrade(header, cases, entries);
+  const byId = new Map(cases.map((c) => [c.id, c]));
+  const changed: string[] = [];
+  let spent = 0;
+  const queue = [...again];
+  const done: LogEntry[] = [];
+  await Promise.all(
+    Array.from({ length: concurrency }, async () => {
+      for (let e = queue.shift(); e; e = queue.shift()) {
+        if (spent >= maxUsd) throw new Error(`Reached $${maxUsd}; the log was left as it was`);
+        const g = await judge(client, byId.get(e.row.id)!, e.answer);
+        spent += g.costUsd;
+        if (g.passed !== e.row.passed) changed.push(`${e.row.id} ${e.row.setup} run ${e.row.run}: ${g.passed ? "now passes" : "now fails"}`);
+        done.push({ ...e, reasons: g.reasons, row: { ...e.row, passed: g.passed, facts: g.facts, traps: g.traps, judgeUsd: e.row.judgeUsd + g.costUsd } });
+      }
+    }),
+  );
+  const next: Header = { ...header, fingerprint: fingerprint(cases, header.model), graded: hashes(cases, caseHash) };
+  // Only written once everything is graded, so a failure halfway changes nothing.
+  writeFileSync(path, [next, ...keep, ...done].map((x) => `${JSON.stringify(x)}\n`).join(""));
+  return { spent, regraded: done.length, changed };
 }

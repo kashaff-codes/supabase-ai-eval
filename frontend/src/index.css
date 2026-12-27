@@ -401,6 +401,89 @@ code { font-family: var(--font-figures); font-size: 0.9em; }
 }
 .button:active { transform: translateY(3px); box-shadow: none; }
 
+/* The benchmark: one line per setup, then one per topic. */
+
+.sheet h2 { margin: 0; font-family: var(--font-display); font-size: 1.375rem; font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; text-wrap: balance; }
+.sheet-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; margin-bottom: 20px; }
+.sheet-head .systems { margin: 0; }
+.setups, .areas ul { margin: 0; padding: 0; list-style: none; }
+
+.setup {
+  display: grid;
+  grid-template-columns: 212px minmax(0, 1fr) repeat(4, 104px);
+  align-items: center;
+  min-height: 68px;
+  border-top: 1px solid var(--color-rule);
+}
+.setups-plain .setup { grid-template-columns: 212px minmax(0, 1fr) repeat(3, 104px); }
+.setup-head { min-height: 32px; border: 0; font-size: var(--text-small); color: var(--color-muted); }
+.setup-head .fact { font-family: var(--font-body); font-size: inherit; }
+.setup-name { display: grid; line-height: 1.35; }
+.setup-name strong { font-weight: 500; }
+.setup-name .quiet { font-size: var(--text-small); }
+
+.fact { text-align: right; font-family: var(--font-figures); font-variant-numeric: tabular-nums; }
+.fact small { display: block; font: 400 var(--text-small) / 1.3 var(--font-body); color: var(--color-muted); }
+.is-zero { color: var(--color-pen); }
+
+/* Room at the right for the figure beside a dot at 100%. */
+.track, .scale { position: relative; margin-right: 56px; }
+.scale { display: flex; justify-content: space-between; white-space: nowrap; }
+.scale span:first-child { width: 0; }
+.scale span:last-child { width: 0; text-indent: -4ch; }
+.track { height: 40px; background: linear-gradient(var(--color-rule), var(--color-rule)) center / 100% 1px no-repeat; }
+.interval {
+  position: absolute;
+  top: calc(50% - 5px);
+  left: calc(var(--low) * 100%);
+  width: calc((var(--high) - var(--low)) * 100%);
+  height: 10px;
+  border-radius: 4px;
+  background: var(--color-glyph-2);
+  transition: left var(--glide) var(--ease-glide), width var(--glide) var(--ease-glide);
+}
+.mean {
+  position: absolute;
+  top: calc(50% - 8px);
+  left: calc(var(--mean) * 100% - 8px);
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--color-sheet);
+  border-radius: 50%;
+  background: var(--color-accuracy);
+  transition: left var(--glide) var(--ease-glide);
+}
+.is-best .mean { background: var(--color-accent); }
+.track-value {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--high) * 100% + 12px);
+  translate: 0 -50%;
+  font: 500 var(--text-body) / 1 var(--font-figures);
+  transition: left var(--glide) var(--ease-glide);
+}
+
+.sheet + .sheet { margin-top: 24px; }
+.area-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(var(--setups), 112px);
+  align-items: center;
+  border-top: 1px solid var(--color-rule);
+}
+.area-head { border: 0; padding: 16px 0 8px; font-size: var(--text-small); color: var(--color-muted); text-align: right; }
+.areas summary { min-height: 52px; cursor: pointer; list-style: none; }
+.areas summary::-webkit-details-marker { display: none; }
+.area-name { display: flex; align-items: center; gap: 10px; font-weight: 500; }
+.area-name .quiet { font-weight: 400; }
+.areas details[open] .chevron { transform: rotate(180deg); stroke: var(--color-accent); }
+.areas li.area-line { padding: 12px 0; margin-left: 26px; align-items: start; }
+.asked { max-width: 68ch; padding-right: 32px; line-height: 1.45; text-wrap: pretty; }
+.page a { color: var(--color-accent); text-underline-offset: 3px; }
+
+@media (hover: hover) and (pointer: fine) {
+  .areas summary:hover .area-name { color: var(--color-accent); }
+}
+
 /* Narrow: each question stacks over its marks, then its scores. */
 
 @media (max-width: 1099px) {
@@ -440,6 +523,17 @@ code { font-family: var(--font-figures); font-size: 0.9em; }
   .tick { right: auto; left: 0; transform: translateY(calc(-100% - 3px)); }
 
   .row-foot { padding-top: 8px; }
+
+  .setup { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 14px 0 16px; }
+  .setups-plain .setup { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .setup-head, .area-head { display: none; }
+  .setup-name, .track { grid-column: 1 / -1; }
+  .setup .fact, .area-line .fact { align-self: start; text-align: left; }
+  .setup .fact::before, .area-line .fact::before { content: attr(data-label); display: block; font: 400 var(--text-small) / 1.4 var(--font-body); color: var(--color-muted); }
+  .area-line { grid-template-columns: repeat(var(--setups), minmax(0, 1fr)); gap: 8px 12px; padding: 14px 0; }
+  .areas h2 { margin-bottom: 16px; }
+  .area-name, .asked { grid-column: 1 / -1; padding-right: 0; }
+  .areas li.area-line { margin-left: 0; padding: 14px 0; }
 }
 
 /* Phone: the pass rate drops under the result, and the skyline gets fewer,
@@ -453,6 +547,8 @@ code { font-family: var(--font-figures); font-size: 0.9em; }
   .field { --cells: 56; }
   .field-wide { display: none; }
   .field-narrow { display: block; }
+  .setup { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 10px; }
+  .area-line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,0 +1,3 @@
+# A public, read-only MCP server has no user token for the gateway to verify.
+[functions.docs-mcp]
+verify_jwt = false

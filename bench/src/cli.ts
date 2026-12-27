@@ -1,14 +1,14 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { BENCH_DIR, caseHash, checkSources, loadCases } from "./cases.ts";
-import { gate } from "./gate.ts";
+import { BENCH_DIR, caseHash, checkSources, loadCases, type Case } from "./cases.ts";
+import { gateAll } from "./gate.ts";
 import { judge, JUDGE_MODEL } from "./judge.ts";
 import { findGaps, fingerprint, Results } from "./results.ts";
-import { readLog, runBenchmark } from "./run.ts";
-import { MCP_VERSION, SETUPS, SKILLS_COMMIT, type SetupName } from "./setups.ts";
-import { summarize } from "./stats.ts";
+import { readLog, regrade, runBenchmark } from "./run.ts";
+import { BASELINE, MCP_VERSION, SETUPS, SKILLS_COMMIT, type SetupName } from "./setups.ts";
+import { passRates, summarize } from "./stats.ts";
 import { knownModels } from "./usage.ts";
 
 const HELP = `Usage: npm run bench -- <command> [options]
@@ -21,12 +21,14 @@ const HELP = `Usage: npm run bench -- <command> [options]
       --only <text,text>     Only questions whose id contains one of these
       --name <name>          Name of the log in .runs/ (default: the model)
       --concurrency <n>      Answers in flight at once (default 6)
+  regrade --name <name> --max-usd <n>
+                             Grade saved answers again where the facts changed, without asking the agent again
   report [--name <name>]     Print a log, or the published results when no name is given
-  publish --name <name>      Turn a complete log into results/current.json, plus the summary the website reads
-  gate [--against <file>]    Fail when the published results are out of date or worse than <file>
+  publish --name <name>      Turn a complete log into results/<model>.json and rebuild the website's summary
+  gate [--against <folder>]  Fail when the published results are out of date or worse than those in <folder>
   check-judge --max-usd <n>  Give the judge answers that must pass and answers that must fail`;
 
-const CURRENT = join(BENCH_DIR, "results", "current.json");
+const RESULTS = join(BENCH_DIR, "results");
 const SUMMARY = join(BENCH_DIR, "..", "frontend", "src", "bench-summary.json");
 const logPath = (name: string) => join(BENCH_DIR, ".runs", `${name}.jsonl`);
 
@@ -57,7 +59,30 @@ function positive(name: "runs" | "concurrency" | "max-usd"): number {
   return n;
 }
 
-const readResults = (path: string): Results => Results.parse(JSON.parse(readFileSync(path, "utf8")));
+/** Published results, one file per model. */
+function readFolder(folder: string): Results[] {
+  if (!existsSync(folder)) return [];
+  const files = readdirSync(folder).filter((f) => f.endsWith(".json")).sort();
+  return files.map((f) => Results.parse(JSON.parse(readFileSync(join(folder, f), "utf8"))));
+}
+
+const baselineCost = (r: Results) => summarize(r).find((s) => s.setup === BASELINE)?.costPerAnswer ?? 0;
+
+/** Everything the website shows, so it never repeats the statistics. */
+function siteSummary(all: Results[], cases: Case[]) {
+  return {
+    questions: cases.map((c) => ({ id: c.id, area: c.area, question: c.question.trim(), source: c.source.url })),
+    // Cheapest model first, which is the order the site compares them in.
+    models: all.toSorted((a, b) => baselineCost(a) - baselineCost(b)).map((r) => {
+      const { rows, questions, ...about } = r;
+      return {
+        ...about,
+        answers: rows.length,
+        setups: summarize(r).map((s) => ({ ...s, byQuestion: Object.fromEntries(passRates(rows, s.setup)) })),
+      };
+    }),
+  };
+}
 
 function fromLog(name: string): Results {
   const { header, entries } = readLog(logPath(name));
@@ -71,7 +96,9 @@ function fromLog(name: string): Results {
     judgeModel: JUDGE_MODEL,
     mcpServerVersion: MCP_VERSION,
     skillsCommit: SKILLS_COMMIT,
-    runs: Math.max(...rows.map((r) => r.run)),
+    runs: Object.fromEntries(
+      SETUPS.filter((s) => rows.some((r) => r.setup === s)).map((s) => [s, Math.max(...rows.filter((r) => r.setup === s).map((r) => r.run))]),
+    ),
     fingerprint: header.fingerprint,
     questions: cases.filter((c) => used.has(c.id)).map((c) => ({ id: c.id, area: c.area, hash: caseHash(c) })),
     rows,
@@ -81,12 +108,13 @@ function fromLog(name: string): Results {
 function printReport(r: Results) {
   const pct = (x: number) => `${(x * 100).toFixed(0)}%`;
   const signed = (x: number) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(0)}`;
-  console.log(`${r.model}, ${r.questions.length} questions, ${r.runs} runs each, judged by ${r.judgeModel}\n`);
+  console.log(`${r.model}, ${r.questions.length} questions, judged by ${r.judgeModel}\n`);
   console.table(
     Object.fromEntries(
       summarize(r).map((s) => [
         s.setup,
         {
+          runs: s.runs,
           passed: `${pct(s.passRate.mean)} (${pct(s.passRate.low)}-${pct(s.passRate.high)})`,
           "vs no tools": s.gain ? `${signed(s.gain.mean)} (${signed(s.gain.low)} to ${signed(s.gain.high)})` : "",
           unstable: s.unstable,
@@ -142,8 +170,15 @@ async function main(): Promise<number> {
       printReport(fromLog(name));
       return result.errors.length + result.skipped > 0 ? 1 : 0;
     }
+    case "regrade": {
+      if (!opt.name) throw new Error("regrade needs --name");
+      const r = await regrade(client(), logPath(opt.name), cases, positive("max-usd"), positive("concurrency"));
+      for (const c of r.changed.sort()) console.log(c);
+      console.log(`Graded ${r.regraded} answers again, ${r.changed.length} changed. Spent $${r.spent.toFixed(2)}.`);
+      return 0;
+    }
     case "report":
-      printReport(opt.name ? fromLog(opt.name) : readResults(CURRENT));
+      for (const r of opt.name ? [fromLog(opt.name)] : readFolder(RESULTS)) printReport(r);
       return 0;
     case "publish": {
       if (!opt.name) throw new Error("publish needs --name");
@@ -153,16 +188,16 @@ async function main(): Promise<number> {
       const gaps = findGaps(results);
       if (gaps.length > 0) throw new Error(`This log is incomplete, for example ${gaps[0]}`);
       const { rows, ...about } = results;
-      writeFileSync(CURRENT, `${JSON.stringify(about, null, 2).slice(0, -2)},\n  "rows": [\n${rows.map((r) => `    ${JSON.stringify(r)}`).join(",\n")}\n  ]\n}\n`);
-      const { questions, ...head } = about;
-      writeFileSync(SUMMARY, `${JSON.stringify({ ...head, questions: questions.length, setups: summarize(results) }, null, 2)}\n`);
+      writeFileSync(join(RESULTS, `${results.model}.json`), `${JSON.stringify(about, null, 2).slice(0, -2)},\n  "rows": [\n${rows.map((r) => `    ${JSON.stringify(r)}`).join(",\n")}\n  ]\n}\n`);
+      writeFileSync(SUMMARY, `${JSON.stringify(siteSummary(readFolder(RESULTS), cases), null, 1)}\n`);
       printReport(results);
       return 0;
     }
     case "gate": {
-      const next = readResults(CURRENT);
-      const previous = opt.against && existsSync(opt.against) ? readResults(opt.against) : undefined;
-      const { failures, notes } = gate(next, previous, fingerprint(cases, next.model));
+      const { failures, notes } = gateAll(readFolder(RESULTS), opt.against ? readFolder(opt.against) : [], (model) => fingerprint(cases, model));
+      // The site shows this file, so it has to match the results it was made from.
+      if (JSON.stringify(JSON.parse(readFileSync(SUMMARY, "utf8"))) !== JSON.stringify(siteSummary(readFolder(RESULTS), cases)))
+        failures.push("The website's summary does not match the results. Run publish again.");
       for (const n of notes) console.log(n);
       for (const f of failures) console.error(`FAILED: ${f}`);
       if (failures.length === 0) console.log("Quality gate passed.");

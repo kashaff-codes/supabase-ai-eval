@@ -29,9 +29,11 @@ export function gate(next: Results, previous: Results | undefined, expectedFinge
   }
   const gaps = findGaps(next);
   if (gaps.length > 0) failures.push(`The results are incomplete: ${gaps.length} problems, for example ${gaps[0]}.`);
-  if (next.runs < LIMITS.minRuns) failures.push(`Each question needs at least ${LIMITS.minRuns} runs, found ${next.runs}.`);
-
   const setups = SETUPS.filter((s) => next.rows.some((r) => r.setup === s));
+  for (const setup of setups) {
+    const runs = next.runs[setup] ?? 0;
+    if (runs < LIMITS.minRuns) failures.push(`${setup}: each question needs at least ${LIMITS.minRuns} runs, found ${runs}.`);
+  }
   if (!setups.includes(BASELINE)) failures.push(`The ${BASELINE} baseline is missing.`);
 
   const noTools = passRates(next.rows, BASELINE);
@@ -45,8 +47,8 @@ export function gate(next: Results, previous: Results | undefined, expectedFinge
     notes.push("There are no earlier results to compare with. These become the first ones.");
     return { failures, notes };
   }
-  if (previous.model !== next.model || previous.judgeModel !== next.judgeModel) {
-    notes.push(`Not compared with main: the model or judge changed (${previous.model} -> ${next.model}).`);
+  if (previous.judgeModel !== next.judgeModel) {
+    notes.push(`Not compared with main: the judge changed (${previous.judgeModel} -> ${next.judgeModel}).`);
     return { failures, notes };
   }
 
@@ -71,4 +73,18 @@ export function gate(next: Results, previous: Results | undefined, expectedFinge
     if (increase > LIMITS.maxCostIncrease) failures.push(`${setup} costs ${(increase * 100).toFixed(0)}% more per answer.`);
   }
   return { failures, notes };
+}
+
+/** One model per results file. Each is compared with the same model on main. */
+export function gateAll(next: Results[], previous: Results[], expected: (model: string) => string): GateReport {
+  const report: GateReport = { failures: [], notes: [] };
+  if (next.length === 0) report.failures.push("No results are published.");
+  for (const r of next) {
+    const { failures, notes } = gate(r, previous.find((p) => p.model === r.model), expected(r.model));
+    report.failures.push(...failures.map((f) => `${r.model}: ${f}`));
+    report.notes.push(...notes.map((n) => `${r.model}: ${n}`));
+  }
+  for (const p of previous)
+    if (!next.some((r) => r.model === p.model)) report.failures.push(`${p.model}: its results were removed.`);
+  return report;
 }

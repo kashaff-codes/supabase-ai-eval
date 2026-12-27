@@ -34,3 +34,45 @@ jobs:
       # difference between CI reproducing a build and CI resolving a new one.
       - run: npm ci
       - run: npm run build
+
+  benchmark-gate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bench
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # HEAD^1 is main for a pull request, and the previous main after a merge.
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          # The benchmark is TypeScript that Node runs directly, which needs >=22.18.
+          node-version: "22"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      # Reads the committed results only: no API key, no cost. A changed question,
+      # prompt or tool version makes them out of date, so a change that could move
+      # the scores can't merge without being measured.
+      - name: Quality gate
+        run: |
+          mkdir -p "$RUNNER_TEMP/previous"
+          for f in $(git ls-tree --name-only HEAD^1 results/); do
+            git show "HEAD^1:./$f" > "$RUNNER_TEMP/previous/$(basename "$f")"
+          done
+          npm run -s gate -- --against "$RUNNER_TEMP/previous"
+
+  edge-function:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: supabase/functions/docs-mcp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno install --frozen
+      - run: deno task check
+      - run: deno task test

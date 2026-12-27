@@ -55,7 +55,7 @@
     Someone used it to list every file in the bucket. How do I allow downloads but not listing?
   facts:
     - A single select policy covers both downloading and listing, which is why the listing works.
-    - Limit the policy to download operations with storage.allow_any_operation() or storage.allow_only_operation().
+    - Either limit the policy to download operations with storage.allow_any_operation() or storage.allow_only_operation(), or make the bucket public and remove the select policy, since public URLs work without one.
   source:
     url: https://supabase.com/docs/guides/storage/security/access-control
     quote: A single `select` policy covers both listing and downloading.

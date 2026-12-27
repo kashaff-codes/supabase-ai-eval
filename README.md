@@ -18,6 +18,10 @@ The project itself is a RAG agent that answers questions about the Supabase docs
 It logs every retrieval and answer score back into Supabase, and a live
 dashboard reads the scores from there.
 
+It has since grown a [benchmark](#benchmark-do-supabases-ai-tools-help) that measures
+whether Supabase's own AI tools make agents better at Supabase, with a quality gate
+that runs on every pull request.
+
 ## Live dashboard
 
 **https://supabase-ai-eval.vercel.app**
@@ -25,8 +29,9 @@ dashboard reads the scores from there.
 Reads `eval_runs` and `eval_results` straight from Supabase with the publishable
 key, so it shows the latest run rather than a snapshot of one — pass rate,
 average retrieval relevance and latency, the trend across labelled runs, and the
-per-query breakdown with the judge's reason for each score. It opens on this
-project's own agent; the OpenClaw button shows the same questions answered by
+per-query breakdown with the judge's reason for each score. The site opens on the
+[benchmark](#benchmark-do-supabases-ai-tools-help). The Docs agent button shows this
+project's own agent, and the OpenClaw button shows the same questions answered by
 [OpenClaw](#the-same-questions-through-openclaw).
 
 ## Demo video
@@ -170,6 +175,46 @@ This is the part that matters for support work — knowing what breaks and why:
   were added, which is what the demo video records. That is no longer the
   current state; see below.
 
+## Benchmark: do Supabase's AI tools help?
+
+52 questions about real Supabase problems (access rules, auth, migrations, pooling,
+functions, storage, realtime, vector search), each answered 5 times per setup. The
+model and prompt stay the same and only the tools change. An answer counts only if it
+states every fact the documentation gives.
+
+| Model | Tools | Fully right (95% interval) | vs no tools | Wrong advice | Cost per 1,000 answers |
+|---|---|---|---|---|---|
+| Haiku 5.5 | None | 75% (64–85) | | 14% | $0.47 |
+| Haiku 5.5 | Docs search (Supabase MCP server) | 94% (88–99) | **+19** (+10 to +29) | 3% | $3.63 |
+| Haiku 5.5 | Supabase agent skills | 75% (64–85) | 0 (−4 to +4) | 14% | $1.25 |
+| Haiku 5.5 | Both | 93% (87–98) | **+18** (+9 to +29) | 5% | $3.41 |
+| Sonnet 5.6 | None | 97% (92–100) | | 1% | $7.82 |
+| Sonnet 5.6 | Docs search | 98% (95–100) | +2 (−3 to +6) | 1% | $40.62 |
+| Sonnet 5.6 | Supabase agent skills | 97% (92–100) | 0 (−2 to +2) | 2% | $13.47 |
+| Opus 5.6 | None | 95% (88–100) | | 3% | $16.38 |
+
+What I take from it:
+
+- **Docs search is what helps a small model.** It took Haiku from 75% to 94%, about level with Opus on its own at less than a quarter of the price per answer.
+- **It did not measurably help Sonnet.** Sonnet already gets 97% of these right, so there was little left to gain, and searching made each answer about 5 times dearer.
+- **Reading the skills alone changed nothing here.** They mostly tell an agent to look things up and run commands, which this setup does not allow. It is not a verdict on skills in a real project.
+- **One gap is in the search itself.** Haiku never got the question about an Edge Function's HTML showing up as plain text. I repeated 9 of the searches the models made for it. The limits page that explains it came back for only the 3 that already said "custom domain", which is the answer.
+
+I loosened 5 grading rules after reading failed answers, because they rejected correct
+advice. One failed the very fix Supabase's own advisor recommends. The change applies to
+every setup and raised the baselines too: before it, the no-tools scores were 72%
+(Haiku), 91% (Sonnet) and 90% (Opus), and Haiku with docs search had 91%.
+
+The questions are mine and come from the docs, which favours docs search.
+How it works, its limits and how to add a question: [`bench/README.md`](bench/README.md).
+
+### The quality gate
+
+[CI](.github/workflows/ci.yml) fails a pull request when a setup drops by 5 points or
+more beyond the noise, does worse than no tools, or gets over 50% dearer. It also fails
+when a question, prompt or tool version changed and nobody measured again. It reads the
+committed results, so it needs no API key and costs nothing.
+
 ## Current results
 
 Latest run of this agent (run 20), after adding docs for the two topics the corpus was missing:
@@ -252,9 +297,15 @@ supabase-ai-eval/
 │   ├── mcp_server.py           # MCP tool surface
 │   ├── run_eval.py             # orchestrates eval runs, logs to Supabase
 │   └── seed_eval_queries.py    # seeds 8 test queries across categories
+├── bench/                      # TypeScript benchmark: 52 questions, 4 tool setups, quality gate
+│   ├── cases/                  # the questions, each quoting the Supabase docs
+│   ├── results/                # published results, one file per model
+│   └── src/                    # agent, judge, statistics, gate, command line
+├── supabase/functions/docs-mcp/  # the docs search as a remote MCP server on Edge Functions
 ├── frontend/                   # Vite + React eval dashboard (deployed)
 │   └── src/
 │       ├── App.tsx             # page, run picker, headline numbers
+│       ├── Benchmark.tsx       # the benchmark page the site opens on
 │       ├── MarkSheet.tsx       # question-by-run grid + the judge's reasons
 │       ├── Field.tsx           # skyline drawn from the run scores
 │       ├── Count.tsx           # animated numbers
@@ -311,6 +362,11 @@ Register in Claude Desktop's config (`%APPDATA%\Claude\claude_desktop_config.jso
 Two tools exposed: `search_supabase_docs` (raw retrieval) and 
 `ask_supabase_docs` (RAG answer with citations).
 
+The search is also written as a [Supabase Edge Function](supabase/functions/docs-mcp/README.md)
+in TypeScript, so a client can reach it by URL with nothing installed. It reads
+through row-level security with the publishable key, and falls back to keyword
+search when the embedding provider is rate limited.
+
 ## What I'd build next
 
 A natural extension is a support debugging agent — using `ask_supabase_docs` 
@@ -322,4 +378,4 @@ accelerating support triage.
 ## Stack
 
 Python · FastMCP · supabase-py · Voyage AI · Anthropic Claude · 
-React · Vite · pgvector · PostgreSQL
+TypeScript · React · Vite · Supabase Edge Functions · pgvector · PostgreSQL
