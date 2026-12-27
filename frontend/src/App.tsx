@@ -1,5 +1,6 @@
 import { CSSProperties, useCallback, useEffect, useState } from "react";
 import { fetchRunSummaries } from "./api";
+import { Benchmark } from "./Benchmark";
 import { Count } from "./Count";
 import { Field } from "./Field";
 import { MarkSheet, questionsIn } from "./MarkSheet";
@@ -9,11 +10,10 @@ export type Summary = Awaited<ReturnType<typeof fetchRunSummaries>>[number];
 // A run counts as a result only once it has finished and scored something.
 const isResult = (s: Summary) => s.finished && s.scored > 0;
 
-// The systems that answer the same questions, so their runs can share this page.
-// The first is what the page opens on, whichever of them ran last.
+// The systems that answer the same 8 questions, so their runs can share this page.
 const SYSTEMS = [
-  { target: "supabase_docs", name: "Docs agent" },
-  { target: "openclaw_agent", name: "OpenClaw" },
+  { target: "supabase_docs", name: "Docs agent", hash: "#docs-agent" },
+  { target: "openclaw_agent", name: "OpenClaw", hash: "#openclaw" },
 ];
 
 // The sheet has a column per run, so it holds the most recent ones only.
@@ -47,6 +47,26 @@ export default function App() {
   }, []);
   useEffect(load, [load]);
 
+  const [hash, setHash] = useState(window.location.hash);
+  useEffect(() => {
+    const onHash = () => setHash(window.location.hash);
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+  const go = useCallback((next: string) => {
+    setHash(next);
+    window.history.replaceState(null, "", next || window.location.pathname + window.location.search);
+  }, []);
+
+  // The benchmark ships with the site, so it shows even while Supabase can't.
+  if (!hash.startsWith("#run-") && !SYSTEMS.some((s) => s.hash === hash)) {
+    return (
+      <div className="desk">
+        <Benchmark nav={<Nav current="" onGo={go} />} />
+      </div>
+    );
+  }
+
   return (
     <div className="desk">
       {error ? (
@@ -59,6 +79,7 @@ export default function App() {
           <button type="button" className="button" onClick={load}>
             Try again
           </button>
+          <p><a href="#">Back to the benchmark</a></p>
         </main>
       ) : !summaries ? (
         <Loading />
@@ -70,8 +91,20 @@ export default function App() {
           </p>
         </main>
       ) : (
-        <Dashboard summaries={summaries} />
+        <Dashboard summaries={summaries} hash={hash} onGo={go} />
       )}
+    </div>
+  );
+}
+
+function Nav({ current, onGo }: { current: string; onGo: (hash: string) => void }) {
+  return (
+    <div className="systems" role="group" aria-label="Results to show">
+      {[{ name: "Benchmark", hash: "" }, ...SYSTEMS].map((s) => (
+        <button key={s.name} type="button" aria-pressed={s.hash === current} onClick={() => s.hash !== current && onGo(s.hash)}>
+          <span>{s.name}</span>
+        </button>
+      ))}
     </div>
   );
 }
@@ -102,24 +135,18 @@ function Loading() {
 
 const percentage = (n: number | null) => `${Math.round((n ?? 0) * 100)}%`;
 
-function Dashboard({ summaries }: { summaries: Summary[] }) {
-  const [hash, setHash] = useState(window.location.hash);
-  useEffect(() => {
-    const onHash = () => setHash(window.location.hash);
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
-  }, []);
-
+function Dashboard({ summaries, hash, onGo }: { summaries: Summary[]; hash: string; onGo: (hash: string) => void }) {
   const newestResult = (runs: Summary[]) => [...runs].reverse().find(isResult);
   const newestLogged = summaries[summaries.length - 1];
   // Only systems with a result to show. A picked run brings its own system with
   // it, so a link to an OpenClaw run opens on OpenClaw.
-  const systems = SYSTEMS.flatMap(({ target, name }) => {
-    const latest = newestResult(summaries.filter((s) => s.run.target === target));
-    return latest ? [{ target, name, latest }] : [];
+  const systems = SYSTEMS.flatMap((s) => {
+    const latest = newestResult(summaries.filter((r) => r.run.target === s.target));
+    return latest ? [{ ...s, latest }] : [];
   });
   const picked = matchHash(summaries, hash);
-  const system = systems.find((s) => s.target === picked?.run.target) ?? systems[0];
+  const system =
+    systems.find((s) => s.target === picked?.run.target) ?? systems.find((s) => s.hash === hash) ?? systems[0];
   const target = system
     ? system.target
     : (newestResult(summaries) ?? newestLogged).run.target;
@@ -135,10 +162,7 @@ function Dashboard({ summaries }: { summaries: Summary[] }) {
   const newest = sameTarget[sameTarget.length - 1];
   const latest = newestResult(sameTarget) ?? newest;
 
-  const select = (run: Summary) => {
-    setHash(hashFor(run));
-    window.history.replaceState(null, "", hashFor(run));
-  };
+  const select = (run: Summary) => onGo(hashFor(run));
 
   const current = columns.find((s) => s === picked) ?? latest;
   const passed = current.results.filter((r) => r.passed === true).length;
@@ -174,20 +198,7 @@ function Dashboard({ summaries }: { summaries: Summary[] }) {
         </span>
       </div>
 
-      {systems.length > 1 && (
-        <div className="systems" role="group" aria-label="System being tested">
-          {systems.map((s) => (
-            <button
-              key={s.target}
-              type="button"
-              aria-pressed={s.target === target}
-              onClick={() => s.target !== target && select(s.latest)}
-            >
-              <span>{s.name}</span>
-            </button>
-          ))}
-        </div>
-      )}
+      <Nav current={system?.hash ?? ""} onGo={onGo} />
 
       <header className="lede" aria-live="polite" aria-atomic="true">
         <h1>

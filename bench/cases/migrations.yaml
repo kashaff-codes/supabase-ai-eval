@@ -1,0 +1,67 @@
+# Schema changes, the CLI and preview branches.
+- id: mig-edited-in-dashboard
+  question: >-
+    We use migration files. A teammate added a column on the hosted project in the Table Editor, and now
+    supabase db push complains that the migration history does not match. What went wrong and how do we recover?
+  facts:
+    - The dashboard edit changed the remote database without going through the migration history, so local files and remote no longer agree.
+    - Recover by capturing the remote change as a local migration with supabase db pull, or by correcting the history with migration repair.
+  source:
+    url: https://supabase.com/docs/guides/deployment/database-migrations
+    quote: bypasses the migration history, and `db push` will start failing with sync errors
+
+- id: mig-repair-did-not-create-table
+  question: >-
+    I ran supabase migration repair --status applied for a migration that had never run. The command succeeded, but
+    the table from that migration still does not exist. Is that a bug?
+  facts:
+    - It is not a bug. migration repair only updates the history table and never runs the migration's SQL.
+    - To get the table, mark the migration as reverted and push again, or run its SQL.
+  source:
+    url: https://supabase.com/docs/guides/deployment/database-migrations
+    quote: it does not apply or revert any SQL
+
+- id: mig-declarative-command
+  question: >-
+    We keep our schema declaratively in supabase/schemas and are on a current Supabase CLI with its default diff
+    engine. Which command should we use to generate a migration after editing those files?
+  facts:
+    - Use supabase db schema declarative sync.
+  traps:
+    - Recommends supabase db diff as the way to generate the migration on the default engine.
+  source:
+    url: https://supabase.com/docs/guides/deployment/database-migrations
+    quote: generate migrations with `supabase db schema declarative sync`
+
+- id: mig-diff-engine
+  question: >-
+    After a CLI upgrade the output of supabase db diff looks different. Which engine does it use by default now, and
+    how do I run a single diff with the old one?
+  facts:
+    - The default engine is now pg-delta.
+    - Pass --use-migra to use the old migra engine for one command.
+  source:
+    url: https://supabase.com/docs/guides/deployment/database-migrations
+    quote: "`pg-delta` is the default diff engine."
+
+- id: branch-has-no-rows
+  question: >-
+    I opened a pull request and got a Supabase preview branch. All my tables are there but they are empty, while
+    production has plenty of data. Did something fail?
+  facts:
+    - Nothing failed. New branches start without production data by default, to protect it.
+    - Use a seed file to put data in the branch.
+  source:
+    url: https://supabase.com/docs/guides/deployment/branching
+    quote: By default, new branches do not start with any data or storage objects from your base project.
+
+- id: branch-oauth-broken
+  question: >-
+    Google sign-in works in production but on every preview branch it fails as if the client secret were wrong.
+    Auth settings are supposed to be copied to branches. What is going on?
+  facts:
+    - Auth secrets such as OAuth provider secrets are not copied to branches.
+    - Set the real value with branch secrets.
+  source:
+    url: https://supabase.com/docs/guides/deployment/branching
+    quote: get placeholder values instead

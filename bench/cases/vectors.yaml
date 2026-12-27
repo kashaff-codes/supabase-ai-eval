@@ -1,0 +1,76 @@
+# pgvector: indexes, dimensions and calling a search.
+- id: vec-filter-returns-too-few
+  question: >-
+    Vector search with where tenant_id = X order by embedding <=> query limit 20 returns only 3 rows for a small
+    tenant, although that tenant has hundreds of documents. It started after I added an HNSW index. pgvector 0.8. Why, and how do I fix it?
+  facts:
+    - The HNSW index returns only the nearest candidates (hnsw.ef_search, 40 by default) and the filter then removes most of them.
+    - Turn on iterative index scans with hnsw.iterative_scan (raising hnsw.ef_search as well is fine).
+  source:
+    url: https://supabase.com/docs/guides/ai/vector-indexes/hnsw-indexes
+    quote: If the filter removes most of them, you get fewer rows than your `LIMIT`.
+
+- id: vec-limit-stops-at-40
+  question: >-
+    I ask for limit 100 in a vector search with no filter, and I always get exactly 40 rows. The table has 50,000 rows
+    and an HNSW index. Where does 40 come from?
+  facts:
+    - It is the default of hnsw.ef_search, which caps how many rows an HNSW scan returns.
+    - Raise hnsw.ef_search to at least the limit, or turn on iterative index scans.
+  source:
+    url: https://supabase.com/docs/guides/ai/going-to-prod
+    quote: an HNSW index scan returns at most `ef_search` rows, even when the query's `limit` is larger
+
+- id: vec-3072-dimensions
+  question: >-
+    My embeddings have 3072 dimensions. Creating an HNSW index on the vector(3072) column fails. Can I still index
+    them at full size in pgvector?
+  facts:
+    - A vector column can only be indexed up to 2,000 dimensions.
+    - Yes, by using halfvec, which can be indexed up to 4,000 dimensions.
+  source:
+    url: https://supabase.com/docs/guides/ai/vector-indexes
+    quote: "`halfvec`: up to 4,000 dimensions"
+
+- id: vec-order-by-from-client
+  question: >-
+    How do I run order by embedding <=> my_query from supabase-js? I can't find an operator for it in the query builder.
+  facts:
+    - The Data API (PostgREST), and so supabase-js, cannot sort by pgvector's similarity operators. Naming either one is enough.
+    - Put the query in a Postgres function and call it with rpc().
+  source:
+    url: https://supabase.com/docs/guides/ai/vector-columns
+    quote: PostgREST does not currently support `pgvector` similarity operators
+
+- id: vec-ivfflat-on-empty-table
+  question: >-
+    Our first migration creates the table and an IVFFlat index, then we load a million embeddings. Search is fast but
+    misses obvious matches. What did we do wrong?
+  facts:
+    - An IVFFlat index should only be built after the table has enough data, because its clusters are computed from the rows that exist at build time.
+    - Rebuild the index now that the data is loaded, or switch to HNSW.
+  source:
+    url: https://supabase.com/docs/guides/ai/vector-indexes/ivf-indexes
+    quote: Build an IVFFlat index only after the table has enough data.
+
+- id: vec-wrong-operator-class
+  question: >-
+    I created an HNSW index with vector_l2_ops, but my query orders by embedding <=> $1 and explain still shows a
+    sequential scan. What is the mismatch?
+  facts:
+    - The <=> operator is cosine distance, while vector_l2_ops is for Euclidean distance (<->).
+    - Create the index with vector_cosine_ops.
+  source:
+    url: https://supabase.com/docs/guides/ai/vector-indexes
+    quote: "`vector_cosine_ops`"
+
+- id: vec-search-other-users-documents
+  question: >-
+    In my RAG app each user may only search their own documents. document_sections has no owner column, only a
+    document_id, and documents has owner_id. Can the database enforce this during similarity search, or do I filter in my code?
+  facts:
+    - The database can enforce it, because Row Level Security also applies to vector similarity queries.
+    - Add a select policy on document_sections that checks the owner of the linked document.
+  source:
+    url: https://supabase.com/docs/guides/ai/rag-with-permissions
+    quote: will continue to respect these RLS policies

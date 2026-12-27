@@ -24,3 +24,6 @@ frontend/tsconfig.tsbuildinfo
 
 # OpenClaw skill call log (openclaw/skills/supabase-docs)
 openclaw/.trace/
+
+# Supabase CLI scratch files
+supabase/.temp/

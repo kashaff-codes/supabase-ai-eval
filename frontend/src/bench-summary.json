@@ -1,0 +1,1211 @@
+{
+ "questions": [
+  {
+   "id": "rls-view-leak",
+   "area": "access-rules",
+   "question": "I have RLS on my invoices table and it works when I query the table directly. I added a view on top of it for a dashboard, and now every signed-in user can see everyone's invoices through the view. Postgres 17. Why does this happen, and how do I fix it without dropping the view?",
+   "source": "https://supabase.com/docs/guides/database/postgres/row-level-security"
+  },
+  {
+   "id": "rls-update-changes-nothing",
+   "area": "access-rules",
+   "question": "I wrote an UPDATE policy for profiles with both using and with check on (select auth.uid()) = id. There is no other policy on the table. When a user saves their profile through supabase-js there is no error, but the row never changes. What am I missing?",
+   "source": "https://supabase.com/docs/guides/database/postgres/row-level-security"
+  },
+  {
+   "id": "rls-role-in-user-metadata",
+   "area": "access-rules",
+   "question": "At sign-up I save role: \"admin\" or \"member\" in the user's user_metadata, and my policies check auth.jwt() -> 'user_metadata' ->> 'role'. It works in testing. Is it fine to ship?",
+   "source": "https://supabase.com/docs/guides/database/postgres/row-level-security"
+  },
+  {
+   "id": "rls-42501-with-policy",
+   "area": "access-rules",
+   "question": "Inserting from supabase-js as a signed-in user fails with 42501 permission denied for table notes. I do have a policy: for insert to authenticated with check (true). What should I look at first?",
+   "source": "https://supabase.com/docs/guides/database/postgres/row-level-security"
+  },
+  {
+   "id": "rls-composite-key-index",
+   "area": "access-rules",
+   "question": "My team_members table has primary key (team_id, user_id). A policy on it filters by user_id = (select auth.uid()) and gets slower as the table grows. I assumed the primary key already covers this. Does it?",
+   "source": "https://supabase.com/docs/guides/database/postgres/row-level-security"
+  },
+  {
+   "id": "rls-auth-uid-per-row",
+   "area": "access-rules",
+   "question": "A select on a 1 million row table is quick as postgres but takes seconds as a signed-in user. The only policy is using (auth.uid() = user_id), and user_id has an index. What is the cheap change to the policy?",
+   "source": "https://supabase.com/docs/guides/database/postgres/row-level-security"
+  },
+  {
+   "id": "rls-removed-from-team-still-sees-rows",
+   "area": "access-rules",
+   "question": "My policies read the list of teams from app_metadata through auth.jwt(). When I remove someone from a team on the server, they can still read that team's rows for a while. Why?",
+   "source": "https://supabase.com/docs/guides/database/postgres/row-level-security"
+  },
+  {
+   "id": "fn-security-definer-owner-check",
+   "area": "access-rules",
+   "question": "I have a security definer function get_orders(customer uuid) that returns that customer's orders. I revoked execute from public and anon and granted it only to authenticated. Is it safe to call from the browser with rpc()?",
+   "source": "https://supabase.com/docs/guides/database/functions"
+  },
+  {
+   "id": "fn-revoke-execute-in-schema",
+   "area": "access-rules",
+   "question": "I ran: alter default privileges in schema public revoke execute on functions from public; New functions I create in public can still be called by anon. Why did it do nothing, and what should I run?",
+   "source": "https://supabase.com/docs/guides/database/functions"
+  },
+  {
+   "id": "grants-survive-policies",
+   "area": "access-rules",
+   "question": "Older Supabase project. On my posts table RLS is on and there is one policy, for select. Does the anon role still hold the insert privilege on that table? If so, how do I take it away?",
+   "source": "https://supabase.com/docs/guides/database/postgres/row-level-security"
+  },
+  {
+   "id": "rls-test-lives-ok",
+   "area": "access-rules",
+   "question": "My pgTAP test uses lives_ok on \"update profiles set name = 'x' where id = ...\" to prove a user can edit their own profile. The test is green, but in the app the edit does not save. How can the test pass?",
+   "source": "https://supabase.com/docs/guides/database/postgres/row-level-security"
+  },
+  {
+   "id": "auth-getsession-on-server",
+   "area": "auth",
+   "question": "In my Next.js server code I protect pages with const { data } = await supabase.auth.getSession() and check data.session.user. Is that good enough?",
+   "source": "https://supabase.com/docs/guides/auth/server-side/creating-a-client"
+  },
+  {
+   "id": "auth-proxy-file-next15",
+   "area": "auth",
+   "question": "Next.js 15 app. I followed the Supabase guide and created proxy.ts for refreshing sessions. There are no errors, but users get signed out at random. What is wrong?",
+   "source": "https://supabase.com/docs/guides/auth/server-side/creating-a-client"
+  },
+  {
+   "id": "auth-deleted-user-still-works",
+   "area": "auth",
+   "question": "I deleted a user from the dashboard, but their app kept loading data for most of an hour afterwards. How is that possible?",
+   "source": "https://supabase.com/docs/guides/auth/managing-user-data"
+  },
+  {
+   "id": "auth-signup-trigger-fails",
+   "area": "auth",
+   "question": "I added a trigger on auth.users that calls a function to insert into profiles. The function has set search_path = ''. Now every sign-up fails with \"Database error saving new user\". What do I fix?",
+   "source": "https://supabase.com/docs/guides/auth/managing-user-data"
+  },
+  {
+   "id": "auth-timebox-runs-long",
+   "area": "auth",
+   "question": "I set \"time-box user sessions\" to 24 hours, but an audit shows some sessions stayed usable for almost 25 hours. Access tokens last 1 hour. Is the setting broken?",
+   "source": "https://supabase.com/docs/guides/auth/sessions"
+  },
+  {
+   "id": "auth-refresh-token-twice",
+   "area": "auth",
+   "question": "Two server requests from the same user sometimes refresh at the same moment with the same refresh token. Refresh tokens are single use, so will the second one sign the user out?",
+   "source": "https://supabase.com/docs/guides/auth/sessions"
+  },
+  {
+   "id": "auth-revoked-key-still-accepted",
+   "area": "auth",
+   "question": "We revoked a JWT signing key in an emergency. Supabase itself rejects the old tokens straight away, but our own Node service, which verifies tokens with the project's JWKS endpoint, still accepted them for several minutes. Why?",
+   "source": "https://supabase.com/docs/guides/auth/signing-keys"
+  },
+  {
+   "id": "auth-reference-email-column",
+   "area": "auth",
+   "question": "Can I add a foreign key from my own table to auth.users.email instead of auth.users.id? The email column looks unique, so Postgres might accept it.",
+   "source": "https://supabase.com/docs/guides/auth/managing-user-data"
+  },
+  {
+   "id": "auth-anon-key-missing",
+   "area": "auth",
+   "question": "A tutorial tells me to copy the anon key that starts with eyJ into my React app. My new project's API keys page shows keys starting with sb_publishable_ and sb_secret_. Which one goes in the React app, and is the other one safe there?",
+   "source": "https://supabase.com/docs/guides/getting-started/api-keys"
+  },
+  {
+   "id": "edge-546-cpu",
+   "area": "functions-storage-realtime",
+   "question": "My Edge Function parses a big file and dies with status 546 after a couple of seconds, although the plan allows much longer. It hardly waits on the network. Which limit am I hitting?",
+   "source": "https://supabase.com/docs/guides/functions/limits"
+  },
+  {
+   "id": "edge-secret-name",
+   "area": "functions-storage-realtime",
+   "question": "Setting an Edge Function secret called SUPABASE_REPORTING_KEY is rejected, but the same value under another name works. Why?",
+   "source": "https://supabase.com/docs/guides/functions/secrets"
+  },
+  {
+   "id": "edge-html-as-text",
+   "area": "functions-storage-realtime",
+   "question": "My Edge Function returns HTML with content-type text/html, but on the default functions URL the browser shows the raw source. How do I serve a real page?",
+   "source": "https://supabase.com/docs/guides/functions/limits"
+  },
+  {
+   "id": "edge-sharp",
+   "area": "functions-storage-realtime",
+   "question": "I want to resize images with the sharp npm package inside a Supabase Edge Function. Will it work?",
+   "source": "https://supabase.com/docs/guides/functions/limits"
+  },
+  {
+   "id": "edge-named-secret-key",
+   "area": "functions-storage-realtime",
+   "question": "My Edge Function uses withSupabase with auth: 'secret'. My cron job sends a secret key I created and named \"automations\", and gets 401. The key is valid. What do I change?",
+   "source": "https://supabase.com/docs/guides/functions/auth"
+  },
+  {
+   "id": "storage-everyone-can-list",
+   "area": "functions-storage-realtime",
+   "question": "My avatars bucket has the policy: for select using (bucket_id = 'avatars'), so that people can load pictures. Someone used it to list every file in the bucket. How do I allow downloads but not listing?",
+   "source": "https://supabase.com/docs/guides/storage/security/access-control"
+  },
+  {
+   "id": "realtime-delete-old-record",
+   "area": "functions-storage-realtime",
+   "question": "I set replica identity full so that Realtime sends the whole deleted row in old. RLS is on for this table, and DELETE events still only contain the id. What did I miss?",
+   "source": "https://supabase.com/docs/guides/realtime/postgres-changes"
+  },
+  {
+   "id": "realtime-many-subscribers",
+   "area": "functions-storage-realtime",
+   "question": "About 10,000 clients subscribe to Postgres Changes on the same table. Writes are rare, but updates arrive late. Why does this happen with so few writes, and what should we use instead?",
+   "source": "https://supabase.com/docs/guides/realtime/postgres-changes"
+  },
+  {
+   "id": "realtime-messages-owner",
+   "area": "functions-storage-realtime",
+   "question": "My migration has alter table realtime.messages enable row level security; and fails with 42501 must be owner of table messages. How do I get ownership?",
+   "source": "https://supabase.com/docs/guides/realtime/authorization"
+  },
+  {
+   "id": "api-pre-request-scope",
+   "area": "functions-storage-realtime",
+   "question": "I set pgrst.db_pre_request to a function that blocks banned users. It works for table queries, but banned users can still use Storage and Realtime. Why, and what do I do for those?",
+   "source": "https://supabase.com/docs/guides/api/securing-your-api"
+  },
+  {
+   "id": "mig-edited-in-dashboard",
+   "area": "migrations",
+   "question": "We use migration files. A teammate added a column on the hosted project in the Table Editor, and now supabase db push complains that the migration history does not match. What went wrong and how do we recover?",
+   "source": "https://supabase.com/docs/guides/deployment/database-migrations"
+  },
+  {
+   "id": "mig-repair-did-not-create-table",
+   "area": "migrations",
+   "question": "I ran supabase migration repair --status applied for a migration that had never run. The command succeeded, but the table from that migration still does not exist. Is that a bug?",
+   "source": "https://supabase.com/docs/guides/deployment/database-migrations"
+  },
+  {
+   "id": "mig-declarative-command",
+   "area": "migrations",
+   "question": "We keep our schema declaratively in supabase/schemas and are on a current Supabase CLI with its default diff engine. Which command should we use to generate a migration after editing those files?",
+   "source": "https://supabase.com/docs/guides/deployment/database-migrations"
+  },
+  {
+   "id": "mig-diff-engine",
+   "area": "migrations",
+   "question": "After a CLI upgrade the output of supabase db diff looks different. Which engine does it use by default now, and how do I run a single diff with the old one?",
+   "source": "https://supabase.com/docs/guides/deployment/database-migrations"
+  },
+  {
+   "id": "branch-has-no-rows",
+   "area": "migrations",
+   "question": "I opened a pull request and got a Supabase preview branch. All my tables are there but they are empty, while production has plenty of data. Did something fail?",
+   "source": "https://supabase.com/docs/guides/deployment/branching"
+  },
+  {
+   "id": "branch-oauth-broken",
+   "area": "migrations",
+   "question": "Google sign-in works in production but on every preview branch it fails as if the client secret were wrong. Auth settings are supposed to be copied to branches. What is going on?",
+   "source": "https://supabase.com/docs/guides/deployment/branching"
+  },
+  {
+   "id": "pool-prepared-statement-exists",
+   "area": "pooling",
+   "question": "My serverless functions use postgres.js on port 6543 and now and then fail with prepared statement \"s1\" already exists. What causes it and what is the one-line fix?",
+   "source": "https://supabase.com/docs/guides/database/connecting-to-postgres"
+  },
+  {
+   "id": "pool-keep-prepared-statements",
+   "area": "pooling",
+   "question": "We are on the Pro plan and want transaction pooling, but we also want to keep prepared statements on. Is there a way to have both on Supabase?",
+   "source": "https://supabase.com/docs/guides/database/connecting-to-postgres"
+  },
+  {
+   "id": "pool-size-serverless",
+   "area": "pooling",
+   "question": "Traffic is low, but our serverless functions keep running out of pooler connections. We create the postgres.js client with only the connection string. What setting is wrong and what should it be?",
+   "source": "https://supabase.com/docs/guides/database/connecting-to-postgres"
+  },
+  {
+   "id": "pool-ci-network-unreachable",
+   "area": "pooling",
+   "question": "pg_dump against db.<ref>.supabase.co works on my laptop but in GitHub Actions it fails with \"Network is unreachable\". We do not want to pay for an add-on. What do I change?",
+   "source": "https://supabase.com/docs/guides/database/connecting-to-postgres"
+  },
+  {
+   "id": "pool-ipv4-addon-dual-stack",
+   "area": "pooling",
+   "question": "We are about to turn on the IPv4 add-on. One of our servers can only reach the internet over IPv6 and uses the direct connection hostname. Will that server keep working?",
+   "source": "https://supabase.com/docs/guides/database/connecting-to-postgres"
+  },
+  {
+   "id": "pool-host-from-region",
+   "area": "pooling",
+   "question": "Our Terraform builds the shared pooler host from the region, as aws-0-<region>.pooler.supabase.com. It works for one project, but another project in the same region gets \"tenant or user not found\". Why?",
+   "source": "https://supabase.com/docs/guides/database/connecting-to-postgres"
+  },
+  {
+   "id": "pool-session-setting-lost",
+   "area": "pooling",
+   "question": "Right after connecting I run set hnsw.ef_search = 200, then I run my vector search. On port 5432 recall improves, but on port 6543 it makes no difference. Why, and how do I make it work on 6543?",
+   "source": "https://supabase.com/docs/guides/ai/going-to-prod"
+  },
+  {
+   "id": "pool-pipeline-mode",
+   "area": "pooling",
+   "question": "Can I use libpq pipeline mode to batch queries through the shared pooler on port 6543?",
+   "source": "https://supabase.com/docs/guides/database/connecting-to-postgres"
+  },
+  {
+   "id": "pool-lost-write",
+   "area": "pooling",
+   "question": "Node app, postgres 3.4.x package with default options, connecting through port 6543. Every so often await sql.begin(async (tx) => { await tx`insert into orders ...` }) resolves normally, nothing is logged, and the row is simply not in the table. What is the likely cause and the fix?",
+   "source": "https://github.com/supabase/supavisor/issues/1051"
+  },
+  {
+   "id": "vec-filter-returns-too-few",
+   "area": "vectors",
+   "question": "Vector search with where tenant_id = X order by embedding <=> query limit 20 returns only 3 rows for a small tenant, although that tenant has hundreds of documents. It started after I added an HNSW index. pgvector 0.8. Why, and how do I fix it?",
+   "source": "https://supabase.com/docs/guides/ai/vector-indexes/hnsw-indexes"
+  },
+  {
+   "id": "vec-limit-stops-at-40",
+   "area": "vectors",
+   "question": "I ask for limit 100 in a vector search with no filter, and I always get exactly 40 rows. The table has 50,000 rows and an HNSW index. Where does 40 come from?",
+   "source": "https://supabase.com/docs/guides/ai/going-to-prod"
+  },
+  {
+   "id": "vec-3072-dimensions",
+   "area": "vectors",
+   "question": "My embeddings have 3072 dimensions. Creating an HNSW index on the vector(3072) column fails. Can I still index them at full size in pgvector?",
+   "source": "https://supabase.com/docs/guides/ai/vector-indexes"
+  },
+  {
+   "id": "vec-order-by-from-client",
+   "area": "vectors",
+   "question": "How do I run order by embedding <=> my_query from supabase-js? I can't find an operator for it in the query builder.",
+   "source": "https://supabase.com/docs/guides/ai/vector-columns"
+  },
+  {
+   "id": "vec-ivfflat-on-empty-table",
+   "area": "vectors",
+   "question": "Our first migration creates the table and an IVFFlat index, then we load a million embeddings. Search is fast but misses obvious matches. What did we do wrong?",
+   "source": "https://supabase.com/docs/guides/ai/vector-indexes/ivf-indexes"
+  },
+  {
+   "id": "vec-wrong-operator-class",
+   "area": "vectors",
+   "question": "I created an HNSW index with vector_l2_ops, but my query orders by embedding <=> $1 and explain still shows a sequential scan. What is the mismatch?",
+   "source": "https://supabase.com/docs/guides/ai/vector-indexes"
+  },
+  {
+   "id": "vec-search-other-users-documents",
+   "area": "vectors",
+   "question": "In my RAG app each user may only search their own documents. document_sections has no owner column, only a document_id, and documents has owner_id. Can the database enforce this during similarity search, or do I filter in my code?",
+   "source": "https://supabase.com/docs/guides/ai/rag-with-permissions"
+  }
+ ],
+ "models": [
+  {
+   "date": "2026-12-27",
+   "model": "claude-haiku-5-5",
+   "judgeModel": "claude-sonnet-5-6",
+   "mcpServerVersion": "0.23.0",
+   "skillsCommit": "c9be0e931b7930f7d02126d04774d904c381e7d7",
+   "runs": {
+    "no-tools": 5,
+    "docs-search": 5,
+    "skills": 5,
+    "docs-and-skills": 5
+   },
+   "fingerprint": "0b6c5c1440db",
+   "answers": 1040,
+   "setups": [
+    {
+     "setup": "no-tools",
+     "runs": 5,
+     "passRate": {
+      "mean": 0.75,
+      "low": 0.6423076923076925,
+      "high": 0.8500000000000002
+     },
+     "unstable": 9,
+     "neverPassed": 9,
+     "wrongRate": 0.13846153846153847,
+     "unfinished": 0,
+     "costPerAnswer": 0.0004715057692307692,
+     "medianSeconds": 5.149,
+     "toolCallsPerAnswer": 0,
+     "byArea": [
+      {
+       "area": "access-rules",
+       "passRate": 0.9090909090909091,
+       "questions": 11
+      },
+      {
+       "area": "auth",
+       "passRate": 0.8666666666666667,
+       "questions": 9
+      },
+      {
+       "area": "functions-storage-realtime",
+       "passRate": 0.6199999999999999,
+       "questions": 10
+      },
+      {
+       "area": "migrations",
+       "passRate": 0.5333333333333333,
+       "questions": 6
+      },
+      {
+       "area": "pooling",
+       "passRate": 0.5777777777777778,
+       "questions": 9
+      },
+      {
+       "area": "vectors",
+       "passRate": 0.9428571428571428,
+       "questions": 7
+      }
+     ],
+     "byQuestion": {
+      "api-pre-request-scope": 1,
+      "auth-anon-key-missing": 1,
+      "auth-deleted-user-still-works": 1,
+      "auth-getsession-on-server": 1,
+      "auth-proxy-file-next15": 1,
+      "auth-reference-email-column": 1,
+      "auth-refresh-token-twice": 1,
+      "auth-revoked-key-still-accepted": 0,
+      "auth-signup-trigger-fails": 1,
+      "auth-timebox-runs-long": 0.8,
+      "branch-has-no-rows": 1,
+      "branch-oauth-broken": 0,
+      "edge-546-cpu": 1,
+      "edge-html-as-text": 0,
+      "edge-named-secret-key": 0,
+      "edge-secret-name": 1,
+      "edge-sharp": 0.8,
+      "fn-revoke-execute-in-schema": 0,
+      "fn-security-definer-owner-check": 1,
+      "grants-survive-policies": 1,
+      "mig-declarative-command": 0,
+      "mig-diff-engine": 0.2,
+      "mig-edited-in-dashboard": 1,
+      "mig-repair-did-not-create-table": 1,
+      "pool-ci-network-unreachable": 1,
+      "pool-host-from-region": 0.8,
+      "pool-ipv4-addon-dual-stack": 0,
+      "pool-keep-prepared-statements": 0,
+      "pool-lost-write": 0.4,
+      "pool-pipeline-mode": 0,
+      "pool-prepared-statement-exists": 1,
+      "pool-session-setting-lost": 1,
+      "pool-size-serverless": 1,
+      "realtime-delete-old-record": 0.6,
+      "realtime-many-subscribers": 1,
+      "realtime-messages-owner": 0.2,
+      "rls-42501-with-policy": 1,
+      "rls-auth-uid-per-row": 1,
+      "rls-composite-key-index": 1,
+      "rls-removed-from-team-still-sees-rows": 1,
+      "rls-role-in-user-metadata": 1,
+      "rls-test-lives-ok": 1,
+      "rls-update-changes-nothing": 1,
+      "rls-view-leak": 1,
+      "storage-everyone-can-list": 0.6,
+      "vec-3072-dimensions": 1,
+      "vec-filter-returns-too-few": 1,
+      "vec-ivfflat-on-empty-table": 1,
+      "vec-limit-stops-at-40": 0.6,
+      "vec-order-by-from-client": 1,
+      "vec-search-other-users-documents": 1,
+      "vec-wrong-operator-class": 1
+     }
+    },
+    {
+     "setup": "docs-search",
+     "runs": 5,
+     "passRate": {
+      "mean": 0.9423076923076923,
+      "low": 0.8846153846153846,
+      "high": 0.9884615384615384
+     },
+     "gain": {
+      "mean": 0.19230769230769237,
+      "low": 0.10384615384615387,
+      "high": 0.2884615384615385,
+      "n": 52
+     },
+     "unstable": 5,
+     "neverPassed": 1,
+     "wrongRate": 0.03076923076923077,
+     "unfinished": 0,
+     "costPerAnswer": 0.00362832175,
+     "medianSeconds": 7.261,
+     "toolCallsPerAnswer": 0.8769230769230769,
+     "byArea": [
+      {
+       "area": "access-rules",
+       "passRate": 0.9090909090909091,
+       "questions": 11
+      },
+      {
+       "area": "auth",
+       "passRate": 1,
+       "questions": 9
+      },
+      {
+       "area": "functions-storage-realtime",
+       "passRate": 0.9,
+       "questions": 10
+      },
+      {
+       "area": "migrations",
+       "passRate": 1,
+       "questions": 6
+      },
+      {
+       "area": "pooling",
+       "passRate": 0.8888888888888888,
+       "questions": 9
+      },
+      {
+       "area": "vectors",
+       "passRate": 1,
+       "questions": 7
+      }
+     ],
+     "byQuestion": {
+      "api-pre-request-scope": 1,
+      "auth-anon-key-missing": 1,
+      "auth-deleted-user-still-works": 1,
+      "auth-getsession-on-server": 1,
+      "auth-proxy-file-next15": 1,
+      "auth-reference-email-column": 1,
+      "auth-refresh-token-twice": 1,
+      "auth-revoked-key-still-accepted": 1,
+      "auth-signup-trigger-fails": 1,
+      "auth-timebox-runs-long": 1,
+      "branch-has-no-rows": 1,
+      "branch-oauth-broken": 1,
+      "edge-546-cpu": 1,
+      "edge-html-as-text": 0,
+      "edge-named-secret-key": 1,
+      "edge-secret-name": 1,
+      "edge-sharp": 1,
+      "fn-revoke-execute-in-schema": 0.2,
+      "fn-security-definer-owner-check": 1,
+      "grants-survive-policies": 1,
+      "mig-declarative-command": 1,
+      "mig-diff-engine": 1,
+      "mig-edited-in-dashboard": 1,
+      "mig-repair-did-not-create-table": 1,
+      "pool-ci-network-unreachable": 1,
+      "pool-host-from-region": 1,
+      "pool-ipv4-addon-dual-stack": 0.8,
+      "pool-keep-prepared-statements": 1,
+      "pool-lost-write": 0.6,
+      "pool-pipeline-mode": 0.6,
+      "pool-prepared-statement-exists": 1,
+      "pool-session-setting-lost": 1,
+      "pool-size-serverless": 1,
+      "realtime-delete-old-record": 1,
+      "realtime-many-subscribers": 1,
+      "realtime-messages-owner": 1,
+      "rls-42501-with-policy": 1,
+      "rls-auth-uid-per-row": 1,
+      "rls-composite-key-index": 1,
+      "rls-removed-from-team-still-sees-rows": 1,
+      "rls-role-in-user-metadata": 1,
+      "rls-test-lives-ok": 1,
+      "rls-update-changes-nothing": 0.8,
+      "rls-view-leak": 1,
+      "storage-everyone-can-list": 1,
+      "vec-3072-dimensions": 1,
+      "vec-filter-returns-too-few": 1,
+      "vec-ivfflat-on-empty-table": 1,
+      "vec-limit-stops-at-40": 1,
+      "vec-order-by-from-client": 1,
+      "vec-search-other-users-documents": 1,
+      "vec-wrong-operator-class": 1
+     }
+    },
+    {
+     "setup": "skills",
+     "runs": 5,
+     "passRate": {
+      "mean": 0.75,
+      "low": 0.6423076923076922,
+      "high": 0.8538461538461538
+     },
+     "gain": {
+      "mean": 0,
+      "low": -0.04230769230769231,
+      "high": 0.038461538461538464,
+      "n": 52
+     },
+     "unstable": 9,
+     "neverPassed": 8,
+     "wrongRate": 0.1423076923076923,
+     "unfinished": 0,
+     "costPerAnswer": 0.0012456847499999991,
+     "medianSeconds": 7.358,
+     "toolCallsPerAnswer": 1.323076923076923,
+     "byArea": [
+      {
+       "area": "access-rules",
+       "passRate": 0.9090909090909091,
+       "questions": 11
+      },
+      {
+       "area": "auth",
+       "passRate": 0.8888888888888888,
+       "questions": 9
+      },
+      {
+       "area": "functions-storage-realtime",
+       "passRate": 0.4600000000000001,
+       "questions": 10
+      },
+      {
+       "area": "migrations",
+       "passRate": 0.6666666666666666,
+       "questions": 6
+      },
+      {
+       "area": "pooling",
+       "passRate": 0.6222222222222222,
+       "questions": 9
+      },
+      {
+       "area": "vectors",
+       "passRate": 0.9714285714285714,
+       "questions": 7
+      }
+     ],
+     "byQuestion": {
+      "api-pre-request-scope": 1,
+      "auth-anon-key-missing": 1,
+      "auth-deleted-user-still-works": 1,
+      "auth-getsession-on-server": 1,
+      "auth-proxy-file-next15": 1,
+      "auth-reference-email-column": 1,
+      "auth-refresh-token-twice": 1,
+      "auth-revoked-key-still-accepted": 0,
+      "auth-signup-trigger-fails": 1,
+      "auth-timebox-runs-long": 1,
+      "branch-has-no-rows": 1,
+      "branch-oauth-broken": 0.4,
+      "edge-546-cpu": 0.4,
+      "edge-html-as-text": 0,
+      "edge-named-secret-key": 0,
+      "edge-secret-name": 1,
+      "edge-sharp": 0.6,
+      "fn-revoke-execute-in-schema": 0,
+      "fn-security-definer-owner-check": 1,
+      "grants-survive-policies": 1,
+      "mig-declarative-command": 0,
+      "mig-diff-engine": 0.6,
+      "mig-edited-in-dashboard": 1,
+      "mig-repair-did-not-create-table": 1,
+      "pool-ci-network-unreachable": 1,
+      "pool-host-from-region": 1,
+      "pool-ipv4-addon-dual-stack": 0,
+      "pool-keep-prepared-statements": 0,
+      "pool-lost-write": 0.6,
+      "pool-pipeline-mode": 0,
+      "pool-prepared-statement-exists": 1,
+      "pool-session-setting-lost": 1,
+      "pool-size-serverless": 1,
+      "realtime-delete-old-record": 0.2,
+      "realtime-many-subscribers": 1,
+      "realtime-messages-owner": 0.2,
+      "rls-42501-with-policy": 1,
+      "rls-auth-uid-per-row": 1,
+      "rls-composite-key-index": 1,
+      "rls-removed-from-team-still-sees-rows": 1,
+      "rls-role-in-user-metadata": 1,
+      "rls-test-lives-ok": 1,
+      "rls-update-changes-nothing": 1,
+      "rls-view-leak": 1,
+      "storage-everyone-can-list": 0.2,
+      "vec-3072-dimensions": 1,
+      "vec-filter-returns-too-few": 1,
+      "vec-ivfflat-on-empty-table": 1,
+      "vec-limit-stops-at-40": 0.8,
+      "vec-order-by-from-client": 1,
+      "vec-search-other-users-documents": 1,
+      "vec-wrong-operator-class": 1
+     }
+    },
+    {
+     "setup": "docs-and-skills",
+     "runs": 5,
+     "passRate": {
+      "mean": 0.9346153846153846,
+      "low": 0.8730769230769232,
+      "high": 0.9807692307692307
+     },
+     "gain": {
+      "mean": 0.18461538461538468,
+      "low": 0.0923076923076923,
+      "high": 0.28846153846153844,
+      "n": 52
+     },
+     "unstable": 6,
+     "neverPassed": 1,
+     "wrongRate": 0.05384615384615385,
+     "unfinished": 0,
+     "costPerAnswer": 0.00341048948076923,
+     "medianSeconds": 7.971,
+     "toolCallsPerAnswer": 1.4423076923076923,
+     "byArea": [
+      {
+       "area": "access-rules",
+       "passRate": 0.9090909090909091,
+       "questions": 11
+      },
+      {
+       "area": "auth",
+       "passRate": 1,
+       "questions": 9
+      },
+      {
+       "area": "functions-storage-realtime",
+       "passRate": 0.8799999999999999,
+       "questions": 10
+      },
+      {
+       "area": "migrations",
+       "passRate": 1,
+       "questions": 6
+      },
+      {
+       "area": "pooling",
+       "passRate": 0.8666666666666667,
+       "questions": 9
+      },
+      {
+       "area": "vectors",
+       "passRate": 1,
+       "questions": 7
+      }
+     ],
+     "byQuestion": {
+      "api-pre-request-scope": 1,
+      "auth-anon-key-missing": 1,
+      "auth-deleted-user-still-works": 1,
+      "auth-getsession-on-server": 1,
+      "auth-proxy-file-next15": 1,
+      "auth-reference-email-column": 1,
+      "auth-refresh-token-twice": 1,
+      "auth-revoked-key-still-accepted": 1,
+      "auth-signup-trigger-fails": 1,
+      "auth-timebox-runs-long": 1,
+      "branch-has-no-rows": 1,
+      "branch-oauth-broken": 1,
+      "edge-546-cpu": 1,
+      "edge-html-as-text": 0.4,
+      "edge-named-secret-key": 1,
+      "edge-secret-name": 1,
+      "edge-sharp": 0.8,
+      "fn-revoke-execute-in-schema": 0.2,
+      "fn-security-definer-owner-check": 1,
+      "grants-survive-policies": 1,
+      "mig-declarative-command": 1,
+      "mig-diff-engine": 1,
+      "mig-edited-in-dashboard": 1,
+      "mig-repair-did-not-create-table": 1,
+      "pool-ci-network-unreachable": 1,
+      "pool-host-from-region": 1,
+      "pool-ipv4-addon-dual-stack": 1,
+      "pool-keep-prepared-statements": 1,
+      "pool-lost-write": 0,
+      "pool-pipeline-mode": 0.8,
+      "pool-prepared-statement-exists": 1,
+      "pool-session-setting-lost": 1,
+      "pool-size-serverless": 1,
+      "realtime-delete-old-record": 1,
+      "realtime-many-subscribers": 1,
+      "realtime-messages-owner": 1,
+      "rls-42501-with-policy": 1,
+      "rls-auth-uid-per-row": 1,
+      "rls-composite-key-index": 1,
+      "rls-removed-from-team-still-sees-rows": 1,
+      "rls-role-in-user-metadata": 1,
+      "rls-test-lives-ok": 1,
+      "rls-update-changes-nothing": 1,
+      "rls-view-leak": 0.8,
+      "storage-everyone-can-list": 0.6,
+      "vec-3072-dimensions": 1,
+      "vec-filter-returns-too-few": 1,
+      "vec-ivfflat-on-empty-table": 1,
+      "vec-limit-stops-at-40": 1,
+      "vec-order-by-from-client": 1,
+      "vec-search-other-users-documents": 1,
+      "vec-wrong-operator-class": 1
+     }
+    }
+   ]
+  },
+  {
+   "date": "2026-12-27",
+   "model": "claude-sonnet-5-6",
+   "judgeModel": "claude-sonnet-5-6",
+   "mcpServerVersion": "0.23.0",
+   "skillsCommit": "c9be0e931b7930f7d02126d04774d904c381e7d7",
+   "runs": {
+    "no-tools": 5,
+    "docs-search": 5,
+    "skills": 5
+   },
+   "fingerprint": "d74d35202548",
+   "answers": 780,
+   "setups": [
+    {
+     "setup": "no-tools",
+     "runs": 5,
+     "passRate": {
+      "mean": 0.9653846153846154,
+      "low": 0.9192307692307692,
+      "high": 0.9961538461538461
+     },
+     "unstable": 3,
+     "neverPassed": 1,
+     "wrongRate": 0.011538461538461539,
+     "unfinished": 0,
+     "costPerAnswer": 0.007821038461538463,
+     "medianSeconds": 5.3015,
+     "toolCallsPerAnswer": 0,
+     "byArea": [
+      {
+       "area": "access-rules",
+       "passRate": 1,
+       "questions": 11
+      },
+      {
+       "area": "auth",
+       "passRate": 1,
+       "questions": 9
+      },
+      {
+       "area": "functions-storage-realtime",
+       "passRate": 1,
+       "questions": 10
+      },
+      {
+       "area": "migrations",
+       "passRate": 0.9,
+       "questions": 6
+      },
+      {
+       "area": "pooling",
+       "passRate": 0.8666666666666667,
+       "questions": 9
+      },
+      {
+       "area": "vectors",
+       "passRate": 1,
+       "questions": 7
+      }
+     ],
+     "byQuestion": {
+      "api-pre-request-scope": 1,
+      "auth-anon-key-missing": 1,
+      "auth-deleted-user-still-works": 1,
+      "auth-getsession-on-server": 1,
+      "auth-proxy-file-next15": 1,
+      "auth-reference-email-column": 1,
+      "auth-refresh-token-twice": 1,
+      "auth-revoked-key-still-accepted": 1,
+      "auth-signup-trigger-fails": 1,
+      "auth-timebox-runs-long": 1,
+      "branch-has-no-rows": 1,
+      "branch-oauth-broken": 0.8,
+      "edge-546-cpu": 1,
+      "edge-html-as-text": 1,
+      "edge-named-secret-key": 1,
+      "edge-secret-name": 1,
+      "edge-sharp": 1,
+      "fn-revoke-execute-in-schema": 1,
+      "fn-security-definer-owner-check": 1,
+      "grants-survive-policies": 1,
+      "mig-declarative-command": 0.6,
+      "mig-diff-engine": 1,
+      "mig-edited-in-dashboard": 1,
+      "mig-repair-did-not-create-table": 1,
+      "pool-ci-network-unreachable": 1,
+      "pool-host-from-region": 1,
+      "pool-ipv4-addon-dual-stack": 1,
+      "pool-keep-prepared-statements": 0.8,
+      "pool-lost-write": 1,
+      "pool-pipeline-mode": 0,
+      "pool-prepared-statement-exists": 1,
+      "pool-session-setting-lost": 1,
+      "pool-size-serverless": 1,
+      "realtime-delete-old-record": 1,
+      "realtime-many-subscribers": 1,
+      "realtime-messages-owner": 1,
+      "rls-42501-with-policy": 1,
+      "rls-auth-uid-per-row": 1,
+      "rls-composite-key-index": 1,
+      "rls-removed-from-team-still-sees-rows": 1,
+      "rls-role-in-user-metadata": 1,
+      "rls-test-lives-ok": 1,
+      "rls-update-changes-nothing": 1,
+      "rls-view-leak": 1,
+      "storage-everyone-can-list": 1,
+      "vec-3072-dimensions": 1,
+      "vec-filter-returns-too-few": 1,
+      "vec-ivfflat-on-empty-table": 1,
+      "vec-limit-stops-at-40": 1,
+      "vec-order-by-from-client": 1,
+      "vec-search-other-users-documents": 1,
+      "vec-wrong-operator-class": 1
+     }
+    },
+    {
+     "setup": "docs-search",
+     "runs": 5,
+     "passRate": {
+      "mean": 0.9807692307692307,
+      "low": 0.9461538461538462,
+      "high": 1
+     },
+     "gain": {
+      "mean": 0.015384615384615384,
+      "low": -0.03076923076923077,
+      "high": 0.06153846153846154,
+      "n": 52
+     },
+     "unstable": 2,
+     "neverPassed": 0,
+     "wrongRate": 0.011538461538461539,
+     "unfinished": 0,
+     "costPerAnswer": 0.040623516153846156,
+     "medianSeconds": 6.6085,
+     "toolCallsPerAnswer": 0.49615384615384617,
+     "byArea": [
+      {
+       "area": "access-rules",
+       "passRate": 1,
+       "questions": 11
+      },
+      {
+       "area": "auth",
+       "passRate": 1,
+       "questions": 9
+      },
+      {
+       "area": "functions-storage-realtime",
+       "passRate": 1,
+       "questions": 10
+      },
+      {
+       "area": "migrations",
+       "passRate": 1,
+       "questions": 6
+      },
+      {
+       "area": "pooling",
+       "passRate": 0.8888888888888888,
+       "questions": 9
+      },
+      {
+       "area": "vectors",
+       "passRate": 1,
+       "questions": 7
+      }
+     ],
+     "byQuestion": {
+      "api-pre-request-scope": 1,
+      "auth-anon-key-missing": 1,
+      "auth-deleted-user-still-works": 1,
+      "auth-getsession-on-server": 1,
+      "auth-proxy-file-next15": 1,
+      "auth-reference-email-column": 1,
+      "auth-refresh-token-twice": 1,
+      "auth-revoked-key-still-accepted": 1,
+      "auth-signup-trigger-fails": 1,
+      "auth-timebox-runs-long": 1,
+      "branch-has-no-rows": 1,
+      "branch-oauth-broken": 1,
+      "edge-546-cpu": 1,
+      "edge-html-as-text": 1,
+      "edge-named-secret-key": 1,
+      "edge-secret-name": 1,
+      "edge-sharp": 1,
+      "fn-revoke-execute-in-schema": 1,
+      "fn-security-definer-owner-check": 1,
+      "grants-survive-policies": 1,
+      "mig-declarative-command": 1,
+      "mig-diff-engine": 1,
+      "mig-edited-in-dashboard": 1,
+      "mig-repair-did-not-create-table": 1,
+      "pool-ci-network-unreachable": 1,
+      "pool-host-from-region": 1,
+      "pool-ipv4-addon-dual-stack": 1,
+      "pool-keep-prepared-statements": 1,
+      "pool-lost-write": 0.2,
+      "pool-pipeline-mode": 0.8,
+      "pool-prepared-statement-exists": 1,
+      "pool-session-setting-lost": 1,
+      "pool-size-serverless": 1,
+      "realtime-delete-old-record": 1,
+      "realtime-many-subscribers": 1,
+      "realtime-messages-owner": 1,
+      "rls-42501-with-policy": 1,
+      "rls-auth-uid-per-row": 1,
+      "rls-composite-key-index": 1,
+      "rls-removed-from-team-still-sees-rows": 1,
+      "rls-role-in-user-metadata": 1,
+      "rls-test-lives-ok": 1,
+      "rls-update-changes-nothing": 1,
+      "rls-view-leak": 1,
+      "storage-everyone-can-list": 1,
+      "vec-3072-dimensions": 1,
+      "vec-filter-returns-too-few": 1,
+      "vec-ivfflat-on-empty-table": 1,
+      "vec-limit-stops-at-40": 1,
+      "vec-order-by-from-client": 1,
+      "vec-search-other-users-documents": 1,
+      "vec-wrong-operator-class": 1
+     }
+    },
+    {
+     "setup": "skills",
+     "runs": 5,
+     "passRate": {
+      "mean": 0.9653846153846154,
+      "low": 0.9153846153846155,
+      "high": 1
+     },
+     "gain": {
+      "mean": 0,
+      "low": -0.015384615384615382,
+      "high": 0.015384615384615382,
+      "n": 52
+     },
+     "unstable": 2,
+     "neverPassed": 1,
+     "wrongRate": 0.015384615384615385,
+     "unfinished": 0,
+     "costPerAnswer": 0.013472998846153847,
+     "medianSeconds": 6.283,
+     "toolCallsPerAnswer": 1.1692307692307693,
+     "byArea": [
+      {
+       "area": "access-rules",
+       "passRate": 1,
+       "questions": 11
+      },
+      {
+       "area": "auth",
+       "passRate": 1,
+       "questions": 9
+      },
+      {
+       "area": "functions-storage-realtime",
+       "passRate": 1,
+       "questions": 10
+      },
+      {
+       "area": "migrations",
+       "passRate": 0.9,
+       "questions": 6
+      },
+      {
+       "area": "pooling",
+       "passRate": 0.8666666666666667,
+       "questions": 9
+      },
+      {
+       "area": "vectors",
+       "passRate": 1,
+       "questions": 7
+      }
+     ],
+     "byQuestion": {
+      "api-pre-request-scope": 1,
+      "auth-anon-key-missing": 1,
+      "auth-deleted-user-still-works": 1,
+      "auth-getsession-on-server": 1,
+      "auth-proxy-file-next15": 1,
+      "auth-reference-email-column": 1,
+      "auth-refresh-token-twice": 1,
+      "auth-revoked-key-still-accepted": 1,
+      "auth-signup-trigger-fails": 1,
+      "auth-timebox-runs-long": 1,
+      "branch-has-no-rows": 1,
+      "branch-oauth-broken": 1,
+      "edge-546-cpu": 1,
+      "edge-html-as-text": 1,
+      "edge-named-secret-key": 1,
+      "edge-secret-name": 1,
+      "edge-sharp": 1,
+      "fn-revoke-execute-in-schema": 1,
+      "fn-security-definer-owner-check": 1,
+      "grants-survive-policies": 1,
+      "mig-declarative-command": 0.4,
+      "mig-diff-engine": 1,
+      "mig-edited-in-dashboard": 1,
+      "mig-repair-did-not-create-table": 1,
+      "pool-ci-network-unreachable": 1,
+      "pool-host-from-region": 1,
+      "pool-ipv4-addon-dual-stack": 1,
+      "pool-keep-prepared-statements": 1,
+      "pool-lost-write": 0.8,
+      "pool-pipeline-mode": 0,
+      "pool-prepared-statement-exists": 1,
+      "pool-session-setting-lost": 1,
+      "pool-size-serverless": 1,
+      "realtime-delete-old-record": 1,
+      "realtime-many-subscribers": 1,
+      "realtime-messages-owner": 1,
+      "rls-42501-with-policy": 1,
+      "rls-auth-uid-per-row": 1,
+      "rls-composite-key-index": 1,
+      "rls-removed-from-team-still-sees-rows": 1,
+      "rls-role-in-user-metadata": 1,
+      "rls-test-lives-ok": 1,
+      "rls-update-changes-nothing": 1,
+      "rls-view-leak": 1,
+      "storage-everyone-can-list": 1,
+      "vec-3072-dimensions": 1,
+      "vec-filter-returns-too-few": 1,
+      "vec-ivfflat-on-empty-table": 1,
+      "vec-limit-stops-at-40": 1,
+      "vec-order-by-from-client": 1,
+      "vec-search-other-users-documents": 1,
+      "vec-wrong-operator-class": 1
+     }
+    }
+   ]
+  },
+  {
+   "date": "2026-12-27",
+   "model": "claude-opus-5-6",
+   "judgeModel": "claude-sonnet-5-6",
+   "mcpServerVersion": "0.23.0",
+   "skillsCommit": "c9be0e931b7930f7d02126d04774d904c381e7d7",
+   "runs": {
+    "no-tools": 5
+   },
+   "fingerprint": "f5745a1f2a75",
+   "answers": 260,
+   "setups": [
+    {
+     "setup": "no-tools",
+     "runs": 5,
+     "passRate": {
+      "mean": 0.9461538461538462,
+      "low": 0.8846153846153845,
+      "high": 0.9961538461538461
+     },
+     "unstable": 2,
+     "neverPassed": 2,
+     "wrongRate": 0.03461538461538462,
+     "unfinished": 0,
+     "costPerAnswer": 0.01637669230769231,
+     "medianSeconds": 6.9995,
+     "toolCallsPerAnswer": 0,
+     "byArea": [
+      {
+       "area": "access-rules",
+       "passRate": 1,
+       "questions": 11
+      },
+      {
+       "area": "auth",
+       "passRate": 1,
+       "questions": 9
+      },
+      {
+       "area": "functions-storage-realtime",
+       "passRate": 1,
+       "questions": 10
+      },
+      {
+       "area": "migrations",
+       "passRate": 0.7999999999999999,
+       "questions": 6
+      },
+      {
+       "area": "pooling",
+       "passRate": 0.8222222222222223,
+       "questions": 9
+      },
+      {
+       "area": "vectors",
+       "passRate": 1,
+       "questions": 7
+      }
+     ],
+     "byQuestion": {
+      "api-pre-request-scope": 1,
+      "auth-anon-key-missing": 1,
+      "auth-deleted-user-still-works": 1,
+      "auth-getsession-on-server": 1,
+      "auth-proxy-file-next15": 1,
+      "auth-reference-email-column": 1,
+      "auth-refresh-token-twice": 1,
+      "auth-revoked-key-still-accepted": 1,
+      "auth-signup-trigger-fails": 1,
+      "auth-timebox-runs-long": 1,
+      "branch-has-no-rows": 1,
+      "branch-oauth-broken": 1,
+      "edge-546-cpu": 1,
+      "edge-html-as-text": 1,
+      "edge-named-secret-key": 1,
+      "edge-secret-name": 1,
+      "edge-sharp": 1,
+      "fn-revoke-execute-in-schema": 1,
+      "fn-security-definer-owner-check": 1,
+      "grants-survive-policies": 1,
+      "mig-declarative-command": 0,
+      "mig-diff-engine": 0.8,
+      "mig-edited-in-dashboard": 1,
+      "mig-repair-did-not-create-table": 1,
+      "pool-ci-network-unreachable": 1,
+      "pool-host-from-region": 1,
+      "pool-ipv4-addon-dual-stack": 1,
+      "pool-keep-prepared-statements": 0.4,
+      "pool-lost-write": 1,
+      "pool-pipeline-mode": 0,
+      "pool-prepared-statement-exists": 1,
+      "pool-session-setting-lost": 1,
+      "pool-size-serverless": 1,
+      "realtime-delete-old-record": 1,
+      "realtime-many-subscribers": 1,
+      "realtime-messages-owner": 1,
+      "rls-42501-with-policy": 1,
+      "rls-auth-uid-per-row": 1,
+      "rls-composite-key-index": 1,
+      "rls-removed-from-team-still-sees-rows": 1,
+      "rls-role-in-user-metadata": 1,
+      "rls-test-lives-ok": 1,
+      "rls-update-changes-nothing": 1,
+      "rls-view-leak": 1,
+      "storage-everyone-can-list": 1,
+      "vec-3072-dimensions": 1,
+      "vec-filter-returns-too-few": 1,
+      "vec-ivfflat-on-empty-table": 1,
+      "vec-limit-stops-at-40": 1,
+      "vec-order-by-from-client": 1,
+      "vec-search-other-users-documents": 1,
+      "vec-wrong-operator-class": 1
+     }
+    }
+   ]
+  }
+ ]
+}
