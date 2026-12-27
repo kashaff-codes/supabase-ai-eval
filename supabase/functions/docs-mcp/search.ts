@@ -32,6 +32,26 @@ export function voyage(apiKey: string): Embed {
 }
 
 /**
+ * Puts the passages that share the rarest query words first. A word found in every
+ * passage ("how", "supabase") says nothing about which one is best, so it counts for nothing.
+ */
+export function rank<T extends { content: string }>(words: string[], passages: T[]): T[] {
+  const texts = passages.map((p) => p.content.toLowerCase());
+  const score = passages.map(() => 0);
+  for (const word of new Set(words.map((w) => w.toLowerCase()))) {
+    // From the start of a word, so "file" finds "files" but not "profile". A plural finds its singular too.
+    const stem = word.length > 3 ? word.replace(/s$/, "") : word;
+    const pattern = new RegExp(`(?<![\\p{L}\\p{N}_])${stem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "u");
+    const hits = texts.map((t) => pattern.test(t));
+    const found = hits.filter(Boolean).length;
+    if (found === 0) continue;
+    const weight = Math.log(passages.length / found);
+    hits.forEach((hit, i) => hit && (score[i] = (score[i] ?? 0) + weight));
+  }
+  return passages.map((p, i) => ({ p, s: score[i] ?? 0 })).sort((x, y) => y.s - x.s).map(({ p }) => p);
+}
+
+/**
  * Hybrid search over the ingested docs. Reads go through `db`, so with a
  * publishable key row-level security decides what can be found.
  */
@@ -62,12 +82,7 @@ export function createSearch(db: SupabaseClient, embed?: Embed): Search {
       .textSearch("content_fts", words.join(" or "), { type: "websearch", config: "english" })
       .limit(50);
     if (error) throw new Error(`Search failed: ${error.message}`);
-    const wanted = new Set(words.map((w) => w.toLowerCase()).filter((w) => w.length > 2));
-    const score = (text: string) => {
-      const lower = text.toLowerCase();
-      return [...wanted].filter((w) => lower.includes(w)).length;
-    };
-    return { mode: "keyword" as const, chunks: data.sort((a, b) => score(b.content) - score(a.content)).slice(0, limit) };
+    return { mode: "keyword" as const, chunks: rank(words, data).slice(0, limit) };
   };
 
   return async (query, limit) => {

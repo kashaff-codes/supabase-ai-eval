@@ -1,5 +1,5 @@
 import { createServer } from "./server.ts";
-import { createSearch, type Search } from "./search.ts";
+import { createSearch, rank, type Search } from "./search.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 function equal(actual: unknown, expected: unknown) {
@@ -80,6 +80,14 @@ Deno.test("falls back to keywords when embedding fails, best match first", async
   const result = await createSearch(db, () => Promise.reject(new Error("429")))("enable row-level security?", 1);
   equal(result, { mode: "keyword", passages: [{ title: "Doc", url: null, content: "enable row level security" }] });
   equal(used, ["document_chunks: enable or row-level or security or row or level"]);
+});
+
+Deno.test("ranks by rare words, and by whole words", () => {
+  const passages = ["your profile and how it works", "how to upload files", "how it scales"].map((content) => ({ content }));
+  equal(rank(["how", "upload", "file"], passages)[0], { content: "how to upload files" });
+  // Punctuation in a query must never break the pattern.
+  equal(rank(["row-level", "what's", "a/b", "c++", "[x]", "\\"], passages).length, 3);
+  equal(rank(["auth.uid"], [{ content: "auth uid" }, { content: "using auth.uid()" }])[0], { content: "using auth.uid()" });
 });
 
 Deno.test("keeps a dotted name whole for keyword search", async () => {

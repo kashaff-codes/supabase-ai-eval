@@ -8,7 +8,7 @@ Live at `https://wvbheyfoonoobvtkeusm.supabase.co/functions/v1/docs-mcp`.
 One tool, `search_supabase_docs`, with a `query` and an optional `limit` from 1 to 10.
 
 - **Read-only, behind row-level security.** It uses the project's publishable key, never the secret one. It can read what the public dashboard can.
-- **Costs nothing to abuse.** Queries are embedded with Voyage when `VOYAGE_API_KEY` is set. When that is missing or rate limited, the search falls back to Postgres keyword search and says so in its answer. The Python server's `ask` tool is left out on purpose, because it would let anyone spend the owner's Claude credit.
+- **Nothing to run up a bill with.** The live server has no embedding key, so it uses Postgres keyword search and says so in its answers. Set `VOYAGE_API_KEY` for hybrid search only on a private copy: anyone who can call the function can use up that key's quota. The Python server's `ask` tool is left out on purpose, because it would let anyone spend the owner's Claude credit.
 - **Failures stay private.** The caller hears that search is unavailable. The reason goes to the function's log.
 
 ## Try it locally
@@ -31,7 +31,6 @@ curl -X POST http://127.0.0.1:8000 \
 
 ```bash
 npx supabase login
-npx supabase secrets set VOYAGE_API_KEY=... --remote=<ref>     # optional
 npx supabase functions deploy docs-mcp --use-api --remote=<ref>
 claude mcp add --transport http supabase-ai-eval https://<ref>.supabase.co/functions/v1/docs-mcp
 ```
