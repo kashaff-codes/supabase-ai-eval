@@ -1,0 +1,98 @@
+# Sessions, tokens, server-side rendering and API keys.
+- id: auth-getsession-on-server
+  question: >-
+    In my Next.js server code I protect pages with const { data } = await supabase.auth.getSession() and check
+    data.session.user. Is that good enough?
+  facts:
+    - No. getSession() reads the session from the cookie without verifying it, so server code must not trust it.
+    - Use getClaims() instead (getUser() is also accepted).
+  source:
+    url: https://supabase.com/docs/guides/auth/server-side/creating-a-client
+    quote: It reads the session out of the cookie without revalidating it.
+
+- id: auth-proxy-file-next15
+  question: >-
+    Next.js 15 app. I followed the Supabase guide and created proxy.ts for refreshing sessions. There are no errors,
+    but users get signed out at random. What is wrong?
+  facts:
+    - Next.js 15 never calls proxy.ts, because that name only exists from version 16, so sessions are not refreshed.
+    - On Next.js 15 the file must be middleware.ts and export a function called middleware.
+  source:
+    url: https://supabase.com/docs/guides/auth/server-side/creating-a-client
+    quote: On Next.js 15 and earlier, a `proxy.ts` file is never called
+
+- id: auth-deleted-user-still-works
+  question: >-
+    I deleted a user from the dashboard, but their app kept loading data for most of an hour afterwards.
+    How is that possible?
+  facts:
+    - Deleting a user does not sign them out. Their existing JWT stays valid until it expires.
+  source:
+    url: https://supabase.com/docs/guides/auth/managing-user-data
+    quote: does not automatically sign out a user
+
+- id: auth-signup-trigger-fails
+  question: >-
+    I added a trigger on auth.users that calls a function to insert into profiles. The function has
+    set search_path = ''. Now every sign-up fails with "Database error saving new user". What do I fix?
+  facts:
+    - With an empty search_path Postgres cannot find profiles by its bare name.
+    - Write the schema in front of the table, public.profiles.
+  source:
+    url: https://supabase.com/docs/guides/auth/managing-user-data
+    quote: Postgres can't find a name like `profiles` without its schema
+
+- id: auth-timebox-runs-long
+  question: >-
+    I set "time-box user sessions" to 24 hours, but an audit shows some sessions stayed usable for almost 25 hours.
+    Access tokens last 1 hour. Is the setting broken?
+  facts:
+    - It is working as designed. The limit is only checked the next time the session is refreshed.
+    - The real maximum is the configured time plus the JWT expiry time.
+  source:
+    url: https://supabase.com/docs/guides/auth/sessions
+    quote: the actual duration of a session is the configured timeout plus the JWT expiration time
+
+- id: auth-refresh-token-twice
+  question: >-
+    Two server requests from the same user sometimes refresh at the same moment with the same refresh token. Refresh
+    tokens are single use, so will the second one sign the user out?
+  facts:
+    - No, not if they are close together. Supabase allows the same refresh token to be reused within a short interval.
+    - That interval is 10 seconds by default.
+  source:
+    url: https://supabase.com/docs/guides/auth/sessions
+    quote: By default this is 10 seconds and we do not recommend changing this value.
+
+- id: auth-revoked-key-still-accepted
+  question: >-
+    We revoked a JWT signing key in an emergency. Supabase itself rejects the old tokens straight away, but our own
+    Node service, which verifies tokens with the project's JWKS endpoint, still accepted them for several minutes. Why?
+  facts:
+    - The public keys are cached. Supabase's edge caches the JWKS endpoint for 10 minutes, and client libraries can cache the keys for longer on top.
+    - Supabase's own products do not rely on that cache, which is why they reject the tokens at once.
+  source:
+    url: https://supabase.com/docs/guides/auth/signing-keys
+    quote: This discovery endpoint is cached by Supabase's edge servers for 10 minutes.
+
+- id: auth-reference-email-column
+  question: >-
+    Can I add a foreign key from my own table to auth.users.email instead of auth.users.id? The email column looks
+    unique, so Postgres might accept it.
+  facts:
+    - Do not do it. Only reference the primary key, auth.users.id.
+    - Other columns, indexes and constraints in Supabase-managed tables can change at any time.
+  source:
+    url: https://supabase.com/docs/guides/auth/managing-user-data
+    quote: Primary keys are **guaranteed not to change**.
+
+- id: auth-anon-key-missing
+  question: >-
+    A tutorial tells me to copy the anon key that starts with eyJ into my React app. My new project's API keys page
+    shows keys starting with sb_publishable_ and sb_secret_. Which one goes in the React app, and is the other one safe there?
+  facts:
+    - Use the publishable key (sb_publishable_...) in the React app. It takes the place of the anon key.
+    - The secret key must never be in the browser, because it bypasses Row Level Security.
+  source:
+    url: https://supabase.com/docs/guides/getting-started/api-keys
+    quote: Publishable and secret keys are short strings, not JWTs.

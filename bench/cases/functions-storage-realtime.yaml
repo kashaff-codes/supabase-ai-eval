@@ -1,0 +1,104 @@
+# Edge Functions, Storage, Realtime and the Data API.
+- id: edge-546-cpu
+  question: >-
+    My Edge Function parses a big file and dies with status 546 after a couple of seconds, although the plan allows
+    much longer. It hardly waits on the network. Which limit am I hitting?
+  facts:
+    - The CPU time limit, which is 2 seconds per worker and separate from the longer wall clock limit.
+  source:
+    url: https://supabase.com/docs/guides/functions/limits
+    quote: The amount of actual time spent on the CPU per worker. Doesn't include async I/O.
+
+- id: edge-secret-name
+  question: >-
+    Setting an Edge Function secret called SUPABASE_REPORTING_KEY is rejected, but the same value under another name
+    works. Why?
+  facts:
+    - Secret names cannot start with SUPABASE_, because that prefix is reserved.
+  source:
+    url: https://supabase.com/docs/guides/functions/secrets
+    quote: A secret name can't start with `SUPABASE_`.
+
+- id: edge-html-as-text
+  question: >-
+    My Edge Function returns HTML with content-type text/html, but on the default functions URL the browser shows the
+    raw source. How do I serve a real page?
+  facts:
+    - On the default domain, GET responses with text/html are rewritten to text/plain.
+    - Serving HTML needs a custom domain.
+  source:
+    url: https://supabase.com/docs/guides/functions/limits
+    quote: "`GET` requests that return `text/html` will be rewritten to `text/plain`"
+
+- id: edge-sharp
+  question: I want to resize images with the sharp npm package inside a Supabase Edge Function. Will it work?
+  facts:
+    - No. Libraries that need multithreading, such as sharp (libvips), are not supported in Edge Functions.
+  source:
+    url: https://supabase.com/docs/guides/functions/limits
+    quote: Node Libraries that require multithreading are not supported.
+
+- id: edge-named-secret-key
+  question: >-
+    My Edge Function uses withSupabase with auth: 'secret'. My cron job sends a secret key I created and named
+    "automations", and gets 401. The key is valid. What do I change?
+  facts:
+    - auth 'secret' accepts only the secret key named default.
+    - Use auth 'secret:automations' to accept that key ('secret:*' for any secret key is also accepted).
+  source:
+    url: https://supabase.com/docs/guides/functions/auth
+    quote: "`auth: 'secret'` accepts only the key named `default`."
+
+- id: storage-everyone-can-list
+  question: >-
+    My avatars bucket has the policy: for select using (bucket_id = 'avatars'), so that people can load pictures.
+    Someone used it to list every file in the bucket. How do I allow downloads but not listing?
+  facts:
+    - A single select policy covers both downloading and listing, which is why the listing works.
+    - Limit the policy to download operations with storage.allow_any_operation() or storage.allow_only_operation().
+  source:
+    url: https://supabase.com/docs/guides/storage/security/access-control
+    quote: A single `select` policy covers both listing and downloading.
+
+- id: realtime-delete-old-record
+  question: >-
+    I set replica identity full so that Realtime sends the whole deleted row in old. RLS is on for this table, and
+    DELETE events still only contain the id. What did I miss?
+  facts:
+    - Nothing is misconfigured. With RLS turned on, old on a DELETE event holds only the primary key, even with replica identity full.
+  source:
+    url: https://supabase.com/docs/guides/realtime/postgres-changes
+    quote: "`old` on a `DELETE` event holds only the primary key, even with replica identity `full`"
+
+- id: realtime-many-subscribers
+  question: >-
+    About 10,000 clients subscribe to Postgres Changes on the same table. Writes are rare, but updates arrive late.
+    Why does this happen with so few writes, and what should we use instead?
+  facts:
+    - Every change is authorized separately for each subscriber, so the load grows with the number of subscribers and not with the write rate.
+    - Use Broadcast to stream the database changes.
+  source:
+    url: https://supabase.com/docs/guides/realtime/postgres-changes
+    quote: so throughput scales with the number of subscribers, not the write rate
+
+- id: realtime-messages-owner
+  question: >-
+    My migration has alter table realtime.messages enable row level security; and fails with
+    42501 must be owner of table messages. How do I get ownership?
+  facts:
+    - You do not need ownership. RLS is already enabled on realtime.messages.
+    - Remove that statement from the migration (creating policies on the table is still fine).
+  source:
+    url: https://supabase.com/docs/guides/realtime/authorization
+    quote: Row Level Security is already enabled on `realtime.messages`
+
+- id: api-pre-request-scope
+  question: >-
+    I set pgrst.db_pre_request to a function that blocks banned users. It works for table queries, but banned users
+    can still use Storage and Realtime. Why, and what do I do for those?
+  facts:
+    - db_pre_request only runs for the Data API (PostgREST), not for Storage or Realtime.
+    - Call the function from the RLS policies used by those products instead.
+  source:
+    url: https://supabase.com/docs/guides/api/securing-your-api
+    quote: It does not work with Realtime, Storage, or other Supabase products.

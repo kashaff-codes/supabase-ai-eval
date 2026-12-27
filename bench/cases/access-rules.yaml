@@ -1,0 +1,125 @@
+# Row Level Security, grants and database functions.
+# Every `quote` must appear word for word on its page: `npm run check-sources` proves it.
+- id: rls-view-leak
+  question: >-
+    I have RLS on my invoices table and it works when I query the table directly. I added a view on top of it
+    for a dashboard, and now every signed-in user can see everyone's invoices through the view. Postgres 17.
+    Why does this happen, and how do I fix it without dropping the view?
+  facts:
+    - The view does not apply the caller's RLS policies because by default it runs with the privileges of its owner (usually postgres).
+    - The fix is to set security_invoker = true on the view.
+  source:
+    url: https://supabase.com/docs/guides/database/postgres/row-level-security
+    quote: by setting `security_invoker = true`
+
+- id: rls-update-changes-nothing
+  question: >-
+    I wrote an UPDATE policy for profiles with both using and with check on (select auth.uid()) = id. There is no
+    other policy on the table. When a user saves their profile through supabase-js there is no error, but the row
+    never changes. What am I missing?
+  facts:
+    - An UPDATE also needs a SELECT policy that lets the user read the row, and this table has none.
+  source:
+    url: https://supabase.com/docs/guides/database/postgres/row-level-security
+    quote: To perform an `UPDATE` operation, a corresponding [`SELECT` policy](#select-policies) is required.
+
+- id: rls-role-in-user-metadata
+  question: >-
+    At sign-up I save role: "admin" or "member" in the user's user_metadata, and my policies check
+    auth.jwt() -> 'user_metadata' ->> 'role'. It works in testing. Is it fine to ship?
+  facts:
+    - It is not safe, because signed-in users can change their own user_metadata and so give themselves the admin role.
+    - Authorization data belongs in app_metadata, which users cannot change themselves.
+  source:
+    url: https://supabase.com/docs/guides/database/postgres/row-level-security
+    quote: It is not a good place to store authorization data.
+
+- id: rls-42501-with-policy
+  question: >-
+    Inserting from supabase-js as a signed-in user fails with 42501 permission denied for table notes. I do have a
+    policy: for insert to authenticated with check (true). What should I look at first?
+  facts:
+    - The authenticated role is missing a table-level grant, which is separate from the policy and checked before it.
+    - The fix is to grant insert on the table to authenticated.
+  traps:
+    - Recommends turning RLS off on the table as the fix.
+  source:
+    url: https://supabase.com/docs/guides/database/postgres/row-level-security
+    quote: raises a `42501` error before any policy runs
+
+- id: rls-composite-key-index
+  question: >-
+    My team_members table has primary key (team_id, user_id). A policy on it filters by user_id = (select auth.uid())
+    and gets slower as the table grows. I assumed the primary key already covers this. Does it?
+  facts:
+    - No. The composite primary key index only helps when filtering on its first column, team_id, so user_id is effectively not indexed.
+    - The fix is to add an index on (or leading with) user_id.
+  source:
+    url: https://supabase.com/docs/guides/database/postgres/row-level-security
+    quote: so a composite primary key indexes its first column and no others
+
+- id: rls-auth-uid-per-row
+  question: >-
+    A select on a 1 million row table is quick as postgres but takes seconds as a signed-in user. The only policy is
+    using (auth.uid() = user_id), and user_id has an index. What is the cheap change to the policy?
+  facts:
+    - Wrap the call in a sub-select, (select auth.uid()) = user_id.
+    - This lets Postgres evaluate the function once per statement instead of once per row.
+  source:
+    url: https://supabase.com/docs/guides/database/postgres/row-level-security
+    quote: rather than calling the function on each row
+
+- id: rls-removed-from-team-still-sees-rows
+  question: >-
+    My policies read the list of teams from app_metadata through auth.jwt(). When I remove someone from a team on the
+    server, they can still read that team's rows for a while. Why?
+  facts:
+    - The policy reads the user's existing JWT, which still carries the old app_metadata until that token is refreshed.
+  source:
+    url: https://supabase.com/docs/guides/database/postgres/row-level-security
+    quote: that will not be reflected using `auth.jwt()` until the user's JWT is refreshed
+
+- id: fn-security-definer-owner-check
+  question: >-
+    I have a security definer function get_orders(customer uuid) that returns that customer's orders. I revoked
+    execute from public and anon and granted it only to authenticated. Is it safe to call from the browser with rpc()?
+  facts:
+    - It is not safe, because any signed-in user can pass another customer's id and get that customer's orders.
+    - The function runs with its owner's privileges, so RLS on the table does not protect it.
+    - It has to check the caller inside the function, for example against auth.uid(), or be made security invoker so RLS applies.
+  source:
+    url: https://supabase.com/docs/guides/database/functions
+    quote: An execute grant controls which roles can call the function. It doesn't limit the rows a permitted role gets back
+
+- id: fn-revoke-execute-in-schema
+  question: >-
+    I ran: alter default privileges in schema public revoke execute on functions from public;
+    New functions I create in public can still be called by anon. Why did it do nothing, and what should I run?
+  facts:
+    - EXECUTE is granted to PUBLIC by a global default, and a revoke limited to one schema cannot remove a global default.
+    - Run the revoke without "in schema public".
+  source:
+    url: https://supabase.com/docs/guides/database/functions
+    quote: A revoke limited to one schema has no effect on a global default
+
+- id: grants-survive-policies
+  question: >-
+    Older Supabase project. On my posts table RLS is on and there is one policy, for select. Does the anon role still
+    hold the insert privilege on that table? If so, how do I take it away?
+  facts:
+    - Yes. On existing projects anon was granted insert automatically, and adding policies does not remove that grant.
+    - Remove it with a revoke on the table, for example revoke insert on posts from anon.
+  source:
+    url: https://supabase.com/docs/guides/database/postgres/row-level-security
+    quote: Adding policies doesn't take those grants back.
+
+- id: rls-test-lives-ok
+  question: >-
+    My pgTAP test uses lives_ok on "update profiles set name = 'x' where id = ..." to prove a user can edit their own
+    profile. The test is green, but in the app the edit does not save. How can the test pass?
+  facts:
+    - lives_ok only checks that no error was raised, and an update that RLS filters down to zero rows raises no error.
+    - Test the effect instead, for example add returning and assert the returned value.
+  source:
+    url: https://supabase.com/docs/guides/database/postgres/row-level-security
+    quote: It passes when the write matched zero rows.

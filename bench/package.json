@@ -1,0 +1,29 @@
+{
+  "name": "supabase-agent-bench",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Do Supabase's MCP docs search and agent skills make an AI agent's answers better than no tools at all?",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "bench": "node src/cli.ts",
+    "check": "node src/cli.ts check",
+    "check-sources": "node src/cli.ts check --sources",
+    "gate": "node src/cli.ts gate",
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@supabase/mcp-server-supabase": "0.23.0",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "7.1.2"
+  }
+}

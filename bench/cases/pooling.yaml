@@ -1,0 +1,97 @@
+# Connection strings, poolers and what transaction mode breaks.
+- id: pool-prepared-statement-exists
+  question: >-
+    My serverless functions use postgres.js on port 6543 and now and then fail with
+    prepared statement "s1" already exists. What causes it and what is the one-line fix?
+  facts:
+    - The shared pooler in transaction mode (port 6543) does not support prepared statements.
+    - Set prepare to false in the postgres.js options.
+  source:
+    url: https://supabase.com/docs/guides/database/connecting-to-postgres
+    quote: "**Prepared statements** aren't supported by the shared pooler, so turn them off."
+
+- id: pool-keep-prepared-statements
+  question: >-
+    We are on the Pro plan and want transaction pooling, but we also want to keep prepared statements on.
+    Is there a way to have both on Supabase?
+  facts:
+    - Yes, use the dedicated pooler (PgBouncer), which supports prepared statements in transaction mode.
+  source:
+    url: https://supabase.com/docs/guides/database/connecting-to-postgres
+    quote: Unlike the shared pooler, it supports prepared statements on PgBouncer 1.21 and later.
+
+- id: pool-size-serverless
+  question: >-
+    Traffic is low, but our serverless functions keep running out of pooler connections. We create the postgres.js
+    client with only the connection string. What setting is wrong and what should it be?
+  facts:
+    - postgres.js opens up to 10 connections by default, and every warm function instance gets its own pool.
+    - Set the pool to 1 connection (max of 1).
+  source:
+    url: https://supabase.com/docs/guides/database/connecting-to-postgres
+    quote: defaults to 10 connections. That is 10 connections for every warm instance of your function
+
+- id: pool-ci-network-unreachable
+  question: >-
+    pg_dump against db.<ref>.supabase.co works on my laptop but in GitHub Actions it fails with
+    "Network is unreachable". We do not want to pay for an add-on. What do I change?
+  facts:
+    - The direct connection is IPv6 only without the add-on, and the CI machine only has IPv4.
+    - Use the shared pooler's session mode connection string instead.
+  traps:
+    - Recommends transaction mode on port 6543 as the right choice for pg_dump.
+  source:
+    url: https://supabase.com/docs/guides/database/connecting-to-postgres
+    quote: "If your network is IPv4-only and you don't have the add-on, use [session mode](#pooler-session-mode) instead."
+
+- id: pool-ipv4-addon-dual-stack
+  question: >-
+    We are about to turn on the IPv4 add-on. One of our servers can only reach the internet over IPv6 and uses the
+    direct connection hostname. Will that server keep working?
+  facts:
+    - No. The add-on is not dual-stack. It replaces the IPv6 address with an IPv4 one, so the direct hostname is no longer reachable over IPv6.
+  source:
+    url: https://supabase.com/docs/guides/database/connecting-to-postgres
+    quote: The IPv4 add-on is not dual-stack
+
+- id: pool-host-from-region
+  question: >-
+    Our Terraform builds the shared pooler host from the region, as aws-0-<region>.pooler.supabase.com. It works for
+    one project, but another project in the same region gets "tenant or user not found". Why?
+  facts:
+    - A region can have more than one pooler cluster, so the number in the hostname differs between projects and the host cannot be worked out from the region.
+    - Copy the exact host from the project's Connect dialog (or read it from Supabase) instead of building it.
+  source:
+    url: https://supabase.com/docs/guides/database/connecting-to-postgres
+    quote: A region can have more than one, so you can't work out your host from your region.
+
+- id: pool-session-setting-lost
+  question: >-
+    Right after connecting I run set hnsw.ef_search = 200, then I run my vector search. On port 5432 recall improves,
+    but on port 6543 it makes no difference. Why, and how do I make it work on 6543?
+  facts:
+    - Transaction mode does not keep session settings from one transaction to the next.
+    - Use set local in the same transaction as the search query.
+  source:
+    url: https://supabase.com/docs/guides/ai/going-to-prod
+    quote: doesn't keep session settings between your transactions, so use `set local` in the same transaction
+
+- id: pool-pipeline-mode
+  question: Can I use libpq pipeline mode to batch queries through the shared pooler on port 6543?
+  facts:
+    - No, transaction mode does not support query pipelining.
+  source:
+    url: https://supabase.com/docs/guides/database/connecting-to-postgres
+    quote: Transaction mode does not support [query pipelining]
+
+- id: pool-lost-write
+  question: >-
+    Node app, postgres 3.4.x package with default options, connecting through port 6543. Every so often
+    await sql.begin(async (tx) => { await tx`insert into orders ...` }) resolves normally, nothing is logged, and the
+    row is simply not in the table. What is the likely cause and the fix?
+  facts:
+    - The cause is prepared statements being used through the transaction-mode pooler.
+    - Turn prepared statements off with prepare set to false (upgrading postgres.js to version 4 is also accepted).
+  source:
+    url: https://github.com/supabase/supavisor/issues/1051
+    note: Reproduced and explained in the issue. The driver's commit runs as a named statement on another backend, is rolled back, and begin() still resolves.
