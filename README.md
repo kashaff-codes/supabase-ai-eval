@@ -198,7 +198,7 @@ What I take from it:
 - **Docs search is what helps a small model.** It took Haiku from 75% to 94%, about level with Opus on its own at less than a quarter of the price per answer.
 - **It did not measurably help Sonnet.** Sonnet already gets 97% of these right, so there was little left to gain, and searching made each answer about 5 times dearer.
 - **Reading the skills alone changed nothing here.** They mostly tell an agent to look things up and run commands, which this setup does not allow. It is not a verdict on skills in a real project.
-- **One gap is in the search itself.** Haiku never got the question about an Edge Function's HTML showing up as plain text. I repeated 9 of the searches the models made for it. The limits page that explains it came back for only the 3 that already said "custom domain", which is the answer.
+- **One gap is in the search itself.** With docs search alone, Haiku got the question about an Edge Function's HTML showing up as plain text wrong in all 5 runs. I repeated 9 of the searches the models made for it. The limits page that explains it came back for only the 3 that already said "custom domain", which is the answer.
 
 I loosened 5 grading rules after reading failed answers, because they rejected correct
 advice. One failed the very fix Supabase's own advisor recommends. The change applies to
